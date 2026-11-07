@@ -1,7 +1,60 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  Boxes,
+  BriefcaseBusiness,
+  Handshake,
+  Images,
+  LayoutDashboard,
+  Pencil,
+  Plus,
+  Save,
+  Store,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
+import { Alert, alertTone } from "@/components/portal/Alert";
+import { Badge } from "@/components/portal/Badge";
+import { Button } from "@/components/portal/Button";
+import { Card } from "@/components/portal/Card";
+import { Field, Input, Select, Textarea } from "@/components/portal/Field";
+import { Modal, useConfirmDialog } from "@/components/portal/Modal";
+import { PageHeader } from "@/components/portal/PageHeader";
+import { type NavItem, PortalShell } from "@/components/portal/PortalShell";
+import { LoadingRegion, Skeleton, SkeletonTable } from "@/components/portal/Skeleton";
+import { TBody, TD, TH, THead, TR, Table, TableEmpty } from "@/components/portal/Table";
+
+// Kunci tab tetap; label hanya untuk tampilan sidebar.
+const NAV_ITEMS: NavItem<string>[] = [
+  { key: "commission", label: "Commission", icon: BriefcaseBusiness },
+  { key: "marketplaces", label: "Marketplace", icon: Store },
+  { key: "premades", label: "Premade", icon: Boxes },
+  { key: "exhibitions", label: "Exhibition", icon: Images },
+  { key: "team", label: "Tim", icon: Users },
+  { key: "clients", label: "Klien", icon: Handshake },
+];
+
+// Nama kategori (endpoint) untuk judul modal edit.
+const EDIT_LABEL: Record<string, string> = {
+  commissions: "Commission",
+  marketplaces: "Marketplace",
+  premades: "Premade",
+  exhibitions: "Exhibition",
+  team: "Tim",
+  clients: "Klien",
+};
+
+// Tombol Simpan ada di footer modal, di luar <form>, jadi dihubungkan lewat id.
+const EDIT_FORM_ID = "cms-edit-form";
+
+// Input file bergaya portal (tombol "Choose file" berbentuk pill brand).
+const FILE_INPUT =
+  "block w-full text-sm text-ink-muted file:mr-3 file:cursor-pointer file:rounded-full file:border-0 " +
+  "file:bg-brand-600/10 file:px-4 file:py-2 file:text-sm file:font-bold file:text-brand-700 " +
+  "file:transition hover:file:bg-brand-600/15";
 
 export default function AdminLandingCMS() {
   const router = useRouter();
@@ -14,6 +67,9 @@ export default function AdminLandingCMS() {
 
   const [editingItem, setEditingItem] = useState<any>(null);
   const [editCategory, setEditCategory] = useState<string | null>(null);
+
+  // Pengganti window.confirm (Modal); {confirmDialog} dirender di akhir halaman.
+  const [askConfirm, confirmDialog] = useConfirmDialog();
 
   // --- STATE UNTUK SEMUA TABEL ---
   const [commissions, setCommissions] = useState<any[]>([]);
@@ -284,7 +340,15 @@ export default function AdminLandingCMS() {
   };
 
   const handleDeleteItem = async (endpoint: string, id: number) => {
-    if (!confirm("Hapus data ini secara permanen?")) return;
+    if (
+      !(await askConfirm({
+        title: "Hapus data?",
+        message: "Data ini dihapus secara permanen dan tidak bisa dikembalikan.",
+        confirmLabel: "Hapus",
+        danger: true,
+      }))
+    )
+      return;
     const res = await fetch(`https://api.squarecloudsmc.com/cms/${endpoint}/${id}`, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${getToken()}` },
@@ -300,11 +364,14 @@ export default function AdminLandingCMS() {
   const handleUpdateItem = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingItem || !editCategory) return;
-    const res = await fetch(`https://api.squarecloudsmc.com/cms/${editCategory}/${editingItem.id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` },
-      body: JSON.stringify(editingItem),
-    });
+    const res = await fetch(
+      `https://api.squarecloudsmc.com/cms/${editCategory}/${editingItem.id}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` },
+        body: JSON.stringify(editingItem),
+      }
+    );
     if (checkAPIUnauthorized(res)) return; // Cek Auto-Logout
 
     if (res.ok) {
@@ -317,928 +384,962 @@ export default function AdminLandingCMS() {
     }
   };
 
-  if (loading)
-    return (
-      <div className="min-h-screen flex items-center justify-center font-bold text-blue-600 bg-gray-50">
-        Menarik Data Database...
-      </div>
-    );
+  const closeEditModal = () => {
+    setEditingItem(null);
+    setEditCategory(null);
+  };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row relative font-sans text-slate-800">
-      {/* SIDEBAR */}
-      <div className="w-full md:w-64 bg-white border-r border-gray-200 p-6 flex flex-col z-10 shadow-sm min-h-screen">
-        <div className="mb-8">
-          <h1 className="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-cyan-500">
-            Website CMS
-          </h1>
-          <p className="text-xs font-bold text-gray-400 mt-1 uppercase tracking-wider">
-            squarecloudsmc.com
-          </p>
-        </div>
-        <nav className="flex flex-col gap-2 flex-grow">
-          {["commission", "marketplaces", "premades", "exhibitions", "team", "clients"].map(
-            (tab) => (
-              <button
-                key={tab}
-                onClick={() => {
-                  setActiveTab(tab);
-                  setPesan({ type: "", text: "" });
-                }}
-                className={`text-left px-4 py-3 rounded-xl font-bold text-sm uppercase transition-colors ${activeTab === tab ? "bg-blue-50 text-blue-700" : "text-gray-600 hover:bg-gray-50"}`}
-              >
-                {tab}
-              </button>
-            )
+    <PortalShell
+      caption="Website CMS"
+      items={NAV_ITEMS}
+      active={activeTab}
+      onSelect={(tab) => {
+        setActiveTab(tab);
+        setPesan({ type: "", text: "" });
+      }}
+      accountName={adminName}
+      accountRole="Admin"
+      onLogout={() => handleLogout("Terima kasih telah menggunakan sistem.")}
+      footerActions={
+        <Button variant="ghost" block icon={LayoutDashboard} onClick={() => router.push("/admin")}>
+          Portal Admin
+        </Button>
+      }
+    >
+      {loading ? (
+        <LoadingRegion label="Memuat data CMS">
+          <div className="max-w-6xl space-y-6">
+            <Skeleton className="h-9 w-72 max-w-full" />
+            <Skeleton className="h-4 w-96 max-w-full" />
+            <SkeletonTable rows={3} />
+            <SkeletonTable rows={5} />
+          </div>
+        </LoadingRegion>
+      ) : (
+        <div className="space-y-6">
+          {pesan.text && (
+            <Alert
+              tone={alertTone(pesan.type)}
+              className={pesan.type === "info" ? "animate-pulse" : ""}
+            >
+              {pesan.text}
+            </Alert>
           )}
-        </nav>
-        <div className="mt-8 pt-6 border-t border-gray-100">
-          <p className="font-bold text-gray-800 mb-4 text-sm">Hi, {adminName}</p>
-          <button
-            onClick={() => router.push("/admin")}
-            className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2.5 rounded-xl text-sm font-bold mb-2"
-          >
-            Portal Admin
-          </button>
-          <button
-            onClick={() => handleLogout("Terima kasih telah menggunakan sistem.")}
-            className="w-full bg-red-50 hover:bg-red-100 text-red-600 px-4 py-2.5 rounded-xl text-sm font-bold"
-          >
-            Logout
-          </button>
-        </div>
-      </div>
 
-      {/* MAIN CONTENT */}
-      <div className="flex-1 p-6 md:p-10 overflow-y-auto">
-        {pesan.text && (
-          <div
-            className={`mb-6 p-4 rounded-xl text-sm font-bold ${pesan.type === "error" ? "bg-red-50 text-red-600" : pesan.type === "info" ? "bg-blue-50 text-blue-700 animate-pulse" : "bg-green-50 text-green-700"}`}
-          >
-            {pesan.text}
-          </div>
-        )}
+          {/* 1. TAB COMMISSION */}
+          {activeTab === "commission" && (
+            <div className="max-w-6xl space-y-6">
+              <PageHeader
+                title="Proyek Commission"
+                description="Bento Box display dengan fitur carousel multi-gambar dan Auto-Curator."
+              />
 
-        {/* 1. TAB COMMISSION */}
-        {activeTab === "commission" && (
-          <div className="max-w-6xl space-y-6">
-            <div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-1">Commission Projects</h2>
-              <p className="text-sm text-gray-500 font-medium">
-                Bento Box display dengan fitur carousel multi-gambar dan Auto-Curator.
-              </p>
-            </div>
-
-            <form
-              onSubmit={(e) =>
-                handleAddItem(e, "commissions", newCommission, setNewCommission, {
-                  title: "",
-                  description: "",
-                  thumbnail_url: "",
-                  gallery_urls: "",
-                  link: "",
-                  year: currentYear,
-                })
-              }
-              className="bg-white p-6 rounded-3xl shadow-sm border space-y-4"
-            >
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="text-xs font-bold block mb-1">Judul Project (Opsional)</label>
-                  <input
-                    type="text"
-                    value={newCommission.title}
-                    onChange={(e) => setNewCommission({ ...newCommission, title: e.target.value })}
-                    className="w-full rounded-xl border px-4 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold block mb-1 text-blue-600">
-                    Tahun (Penentu Chapter) *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newCommission.year}
-                    onChange={(e) => setNewCommission({ ...newCommission, year: e.target.value })}
-                    className="w-full rounded-xl border px-4 py-2 text-sm bg-blue-50"
-                    placeholder="2024"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold block mb-1">Direct Link (Opsional)</label>
-                  <input
-                    type="text"
-                    value={newCommission.link}
-                    onChange={(e) => setNewCommission({ ...newCommission, link: e.target.value })}
-                    className="w-full rounded-xl border px-4 py-2 text-sm"
-                    placeholder="https://..."
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-bold block mb-1">Deskripsi (Opsional)</label>
-                <textarea
-                  rows={2}
-                  value={newCommission.description}
-                  onChange={(e) =>
-                    setNewCommission({ ...newCommission, description: e.target.value })
+              <Card>
+                <form
+                  onSubmit={(e) =>
+                    handleAddItem(e, "commissions", newCommission, setNewCommission, {
+                      title: "",
+                      description: "",
+                      thumbnail_url: "",
+                      gallery_urls: "",
+                      link: "",
+                      year: currentYear,
+                    })
                   }
-                  className="w-full rounded-xl border px-4 py-2 text-sm"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-4 bg-gray-50 border rounded-xl">
-                  <label className="text-xs font-bold block mb-2 text-blue-600">
-                    Thumbnail Utama *
-                  </label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    required={!newCommission.thumbnail_url}
-                    onChange={(e) =>
-                      handleFileUpload(e, (url) =>
-                        setNewCommission({ ...newCommission, thumbnail_url: url })
-                      )
-                    }
-                    className="text-xs"
-                  />
-                  {newCommission.thumbnail_url && (
-                    <img src={newCommission.thumbnail_url} className="h-16 mt-2 rounded border" />
-                  )}
-                </div>
-
-                <div className="p-4 bg-blue-50 border border-blue-100 rounded-xl">
-                  <label className="text-xs font-bold block mb-2 text-blue-700">
-                    Tambah Gambar Galeri (Carousel)
-                  </label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    onChange={(e) => handleGalleryUpload(e, false)}
-                    className="text-xs"
-                  />
-                  <div className="flex gap-2 mt-3 overflow-x-auto pb-2">
-                    {newCommission.gallery_urls &&
-                      newCommission.gallery_urls
-                        .split(",")
-                        .filter(Boolean)
-                        .map((url, i) => (
-                          <div key={i} className="relative group flex-shrink-0">
-                            <img src={url} className="h-14 w-14 object-cover rounded border" />
-                            <button
-                              type="button"
-                              onClick={() => removeGalleryUrl(url, false)}
-                              className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-5 h-5 text-[10px] hidden group-hover:flex items-center justify-center font-bold"
-                            >
-                              X
-                            </button>
-                          </div>
-                        ))}
+                  className="space-y-5 p-5 md:p-6"
+                >
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <Field label="Judul project (opsional)">
+                      <Input
+                        type="text"
+                        value={newCommission.title}
+                        onChange={(e) =>
+                          setNewCommission({ ...newCommission, title: e.target.value })
+                        }
+                      />
+                    </Field>
+                    <Field label="Tahun (penentu chapter) *">
+                      <Input
+                        type="text"
+                        required
+                        value={newCommission.year}
+                        onChange={(e) =>
+                          setNewCommission({ ...newCommission, year: e.target.value })
+                        }
+                        placeholder="2024"
+                      />
+                    </Field>
+                    <Field label="Direct link (opsional)">
+                      <Input
+                        type="text"
+                        value={newCommission.link}
+                        onChange={(e) =>
+                          setNewCommission({ ...newCommission, link: e.target.value })
+                        }
+                        placeholder="https://..."
+                      />
+                    </Field>
                   </div>
-                </div>
-              </div>
-              <button
-                type="submit"
-                disabled={isUploading}
-                className="w-full bg-blue-600 text-white py-3 rounded-xl font-bold text-sm"
-              >
-                + Tambah Commission
-              </button>
-            </form>
 
-            <div className="bg-white rounded-3xl border overflow-hidden">
-              <table className="w-full text-left">
-                <thead className="bg-gray-50 border-b">
-                  <tr>
-                    <th className="px-6 py-4 text-xs font-bold">THUMBNAIL</th>
-                    <th className="px-6 py-4 text-xs font-bold">INFO PROJECT</th>
-                    <th className="px-6 py-4 text-xs font-bold text-center">AKSI</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {commissions.map((c) => (
-                    <tr key={c.id} className="border-b hover:bg-gray-50">
-                      <td className="px-6 py-4">
-                        <img
-                          src={c.thumbnail_url}
-                          className="w-20 h-14 object-cover rounded-lg border"
+                  <Field label="Deskripsi (opsional)">
+                    <Textarea
+                      rows={2}
+                      value={newCommission.description}
+                      onChange={(e) =>
+                        setNewCommission({ ...newCommission, description: e.target.value })
+                      }
+                    />
+                  </Field>
+
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div className="rounded-2xl border border-border bg-surface-muted p-4">
+                      <Field label="Thumbnail utama *">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          required={!newCommission.thumbnail_url}
+                          onChange={(e) =>
+                            handleFileUpload(e, (url) =>
+                              setNewCommission({ ...newCommission, thumbnail_url: url })
+                            )
+                          }
+                          className={FILE_INPUT}
                         />
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="font-bold text-slate-900">
-                          {c.title || <span className="italic text-gray-400">Tanpa Judul</span>}{" "}
-                          <span className="text-blue-600 font-bold bg-blue-50 px-2 py-0.5 rounded text-xs ml-2">
-                            {c.year}
-                          </span>
-                        </div>
-                        <div className="text-xs text-slate-500 mt-1">
-                          {c.gallery_urls?.split(",").filter(Boolean).length || 0} Gambar Galeri
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-center space-x-2">
-                        <button
-                          onClick={() => {
-                            setEditingItem(c);
-                            setEditCategory("commissions");
-                          }}
-                          className="text-blue-600 font-bold text-xs bg-blue-50 px-3 py-1.5 rounded-lg"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleDeleteItem("commissions", c.id)}
-                          className="text-red-600 font-bold text-xs bg-red-50 px-3 py-1.5 rounded-lg"
-                        >
-                          Hapus
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* 2. TAB MARKETPLACE */}
-        {activeTab === "marketplaces" && (
-          <div className="max-w-6xl space-y-6">
-            <div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-1">Marketplace Catalog</h2>
-              <p className="text-sm text-gray-500 font-medium">
-                Katalog item official dengan harga Minecoin.
-              </p>
-            </div>
-
-            <form
-              onSubmit={(e) =>
-                handleAddItem(e, "marketplaces", newMarketplace, setNewMarketplace, {
-                  title: "",
-                  content_type: "",
-                  image_url: "",
-                  price_minecoin: 0,
-                  link: "",
-                })
-              }
-              className="bg-white p-6 rounded-3xl shadow-sm border space-y-4"
-            >
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-bold block mb-1">Nama Item *</label>
-                  <input
-                    type="text"
-                    required
-                    value={newMarketplace.title}
-                    onChange={(e) =>
-                      setNewMarketplace({ ...newMarketplace, title: e.target.value })
-                    }
-                    className="w-full rounded-xl border px-4 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold block mb-1 text-emerald-600">
-                    Harga (Minecoin) *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    value={newMarketplace.price_minecoin}
-                    onChange={(e) =>
-                      setNewMarketplace({
-                        ...newMarketplace,
-                        price_minecoin: parseInt(e.target.value),
-                      })
-                    }
-                    className="w-full rounded-xl border px-4 py-2 text-sm bg-emerald-50"
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="text-xs font-bold block mb-1">
-                    Content Type (Contoh: Skin Pack, Survival Spawn) *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newMarketplace.content_type}
-                    onChange={(e) =>
-                      setNewMarketplace({ ...newMarketplace, content_type: e.target.value })
-                    }
-                    className="w-full rounded-xl border px-4 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold block mb-1 text-blue-600">
-                    Upload Banner Item *
-                  </label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    required={!newMarketplace.image_url}
-                    onChange={(e) =>
-                      handleFileUpload(e, (url) =>
-                        setNewMarketplace({ ...newMarketplace, image_url: url })
-                      )
-                    }
-                    className="text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold block mb-1">
-                    Link Eksternal Minecraft (Opsional)
-                  </label>
-                  <input
-                    type="text"
-                    value={newMarketplace.link}
-                    onChange={(e) => setNewMarketplace({ ...newMarketplace, link: e.target.value })}
-                    className="w-full rounded-xl border px-4 py-2 text-sm"
-                    placeholder="minecraft://..."
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                disabled={isUploading}
-                className="w-full bg-[#024e01] text-white py-3 rounded-xl font-bold text-sm"
-              >
-                + Tambah Marketplace Item
-              </button>
-            </form>
-
-            <div className="bg-white rounded-3xl border overflow-hidden">
-              <table className="w-full text-left">
-                <thead className="bg-gray-50 border-b">
-                  <tr>
-                    <th className="px-6 py-4 text-xs font-bold">BANNER</th>
-                    <th className="px-6 py-4 text-xs font-bold">ITEM & INFO</th>
-                    <th className="px-6 py-4 text-xs font-bold text-center">AKSI</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {marketplaces.map((m) => (
-                    <tr key={m.id} className="border-b hover:bg-gray-50">
-                      <td className="px-6 py-4">
+                      </Field>
+                      {newCommission.thumbnail_url && (
                         <img
-                          src={m.image_url}
-                          className="w-20 h-14 object-cover rounded-lg border"
+                          src={newCommission.thumbnail_url}
+                          className="mt-3 h-16 max-w-full rounded-lg border border-border object-cover"
                         />
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="font-bold text-slate-900">{m.title}</div>
-                        <div className="text-xs text-emerald-600 font-bold mt-1">
-                          {m.content_type} • {m.price_minecoin} Minecoin
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-center space-x-2">
-                        <button
-                          onClick={() => {
-                            setEditingItem(m);
-                            setEditCategory("marketplaces");
-                          }}
-                          className="text-blue-600 font-bold text-xs bg-blue-50 px-3 py-1.5 rounded-lg"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleDeleteItem("marketplaces", m.id)}
-                          className="text-red-600 font-bold text-xs bg-red-50 px-3 py-1.5 rounded-lg"
-                        >
-                          Hapus
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+                      )}
+                    </div>
 
-        {/* 3. TAB PREMADE */}
-        {activeTab === "premades" && (
-          <div className="max-w-6xl space-y-6">
-            <div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-1">Premade Assets Showcase</h2>
-              <p className="text-sm text-gray-500 font-medium">
-                Showcase asset premium dengan fitur filter kategori Aardvark style.
-              </p>
-            </div>
+                    <div className="rounded-2xl border border-brand-600/20 bg-brand-600/5 p-4">
+                      <Field label="Tambah gambar galeri (carousel)">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={(e) => handleGalleryUpload(e, false)}
+                          className={FILE_INPUT}
+                        />
+                      </Field>
+                      <div className="mt-1 flex gap-3 overflow-x-auto pb-2 pr-2 pt-2">
+                        {newCommission.gallery_urls &&
+                          newCommission.gallery_urls
+                            .split(",")
+                            .filter(Boolean)
+                            .map((url, i) => (
+                              <div key={i} className="group relative shrink-0">
+                                <img
+                                  src={url}
+                                  className="h-14 w-14 rounded-lg border border-border object-cover"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => removeGalleryUrl(url, false)}
+                                  aria-label="Hapus gambar dari galeri"
+                                  className="absolute -right-2 -top-2 hidden h-5 w-5 items-center justify-center rounded-full bg-danger text-white group-hover:flex"
+                                >
+                                  <X size={12} aria-hidden="true" />
+                                </button>
+                              </div>
+                            ))}
+                      </div>
+                    </div>
+                  </div>
 
-            <form
-              onSubmit={(e) =>
-                handleAddItem(e, "premades", newPremade, setNewPremade, {
-                  title: "",
-                  category: "Worlds",
-                  description: "",
-                  image_url: "",
-                  price_usd: 0.0,
-                  link: "",
-                })
-              }
-              className="bg-white p-6 rounded-3xl shadow-sm border space-y-4"
-            >
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-bold block mb-1">Nama Asset *</label>
-                  <input
-                    type="text"
-                    required
-                    value={newPremade.title}
-                    onChange={(e) => setNewPremade({ ...newPremade, title: e.target.value })}
-                    className="w-full rounded-xl border px-4 py-2 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold block mb-1">Kategori Filter *</label>
-                  <select
-                    required
-                    value={newPremade.category}
-                    onChange={(e) => setNewPremade({ ...newPremade, category: e.target.value })}
-                    className="w-full rounded-xl border px-4 py-2 text-sm bg-white"
+                  <Button
+                    type="submit"
+                    icon={Plus}
+                    disabled={isUploading}
+                    className="w-full sm:w-auto"
                   >
-                    <option value="Worlds">Worlds / Maps</option>
-                    <option value="Hubs">Hubs & Lobbies</option>
-                    <option value="Arenas">Arenas</option>
-                    <option value="Organics">Organics / Models</option>
-                    <option value="Setups">Server Setups</option>
-                  </select>
-                </div>
+                    Tambah commission
+                  </Button>
+                </form>
+              </Card>
 
-                <div className="md:col-span-2">
-                  <label className="text-xs font-bold block mb-1">Deskripsi Pendek *</label>
-                  <textarea
-                    required
-                    rows={2}
-                    value={newPremade.description}
-                    onChange={(e) => setNewPremade({ ...newPremade, description: e.target.value })}
-                    className="w-full rounded-xl border px-4 py-2 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold block mb-1 text-green-700">
-                    Harga ($ USD) *
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    value={newPremade.price_usd}
-                    onChange={(e) =>
-                      setNewPremade({ ...newPremade, price_usd: parseFloat(e.target.value) })
-                    }
-                    className="w-full rounded-xl border px-4 py-2 text-sm bg-green-50"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold block mb-1 text-blue-600">
-                    Upload Gambar Asset *
-                  </label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    required={!newPremade.image_url}
-                    onChange={(e) =>
-                      handleFileUpload(e, (url) => setNewPremade({ ...newPremade, image_url: url }))
-                    }
-                    className="text-xs"
-                  />
-                </div>
-
-                <div className="md:col-span-2">
-                  <label className="text-xs font-bold block mb-1">
-                    Direct Link (Beli/Download)
-                  </label>
-                  <input
-                    type="text"
-                    value={newPremade.link}
-                    onChange={(e) => setNewPremade({ ...newPremade, link: e.target.value })}
-                    className="w-full rounded-xl border px-4 py-2 text-sm"
-                    placeholder="https://..."
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                disabled={isUploading}
-                className="w-full bg-[#412f1f] text-white py-3 rounded-xl font-bold text-sm"
-              >
-                + Tambah Premade Asset
-              </button>
-            </form>
-
-            <div className="bg-white rounded-3xl border overflow-hidden">
-              <table className="w-full text-left">
-                <thead className="bg-gray-50 border-b">
-                  <tr>
-                    <th className="px-6 py-4 text-xs font-bold">GAMBAR</th>
-                    <th className="px-6 py-4 text-xs font-bold">ASSET INFO</th>
-                    <th className="px-6 py-4 text-xs font-bold text-center">AKSI</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {premades.map((p) => (
-                    <tr key={p.id} className="border-b hover:bg-gray-50">
-                      <td className="px-6 py-4">
-                        <img
-                          src={p.image_url}
-                          className="w-20 h-14 object-cover rounded-lg border"
-                        />
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="font-bold text-slate-900">{p.title}</div>
-                        <div className="text-xs font-bold mt-1 text-slate-500">
-                          <span className="text-blue-600 uppercase mr-2">
-                            {p.category || "Worlds"}
-                          </span>{" "}
-                          • <span className="text-green-700 ml-2">${p.price_usd}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-center space-x-2">
-                        <button
-                          onClick={() => {
-                            setEditingItem(p);
-                            setEditCategory("premades");
-                          }}
-                          className="text-blue-600 font-bold text-xs bg-blue-50 px-3 py-1.5 rounded-lg"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleDeleteItem("premades", p.id)}
-                          className="text-red-600 font-bold text-xs bg-red-50 px-3 py-1.5 rounded-lg"
-                        >
-                          Hapus
-                        </button>
-                      </td>
+              <Card>
+                <Table>
+                  <THead>
+                    <tr>
+                      <TH>Thumbnail</TH>
+                      <TH>Info project</TH>
+                      <TH align="center">Aksi</TH>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </THead>
+                  <TBody>
+                    {commissions.length === 0 ? (
+                      <TableEmpty colSpan={3}>Belum ada commission.</TableEmpty>
+                    ) : (
+                      commissions.map((c) => (
+                        <TR key={c.id}>
+                          <TD>
+                            <img
+                              src={c.thumbnail_url}
+                              className="h-14 w-20 rounded-lg border border-border object-cover"
+                            />
+                          </TD>
+                          <TD>
+                            <div className="flex flex-wrap items-center gap-2 font-bold text-ink">
+                              {c.title || (
+                                <span className="font-normal italic text-ink-muted">
+                                  Tanpa judul
+                                </span>
+                              )}
+                              {c.year && (
+                                <Badge tone="brand" caps={false}>
+                                  {c.year}
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="mt-1 text-xs text-ink-muted">
+                              {c.gallery_urls?.split(",").filter(Boolean).length || 0} gambar galeri
+                            </div>
+                          </TD>
+                          <TD align="center">
+                            <div className="flex justify-center gap-2">
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                icon={Pencil}
+                                onClick={() => {
+                                  setEditingItem(c);
+                                  setEditCategory("commissions");
+                                }}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                icon={Trash2}
+                                onClick={() => handleDeleteItem("commissions", c.id)}
+                              >
+                                Hapus
+                              </Button>
+                            </div>
+                          </TD>
+                        </TR>
+                      ))
+                    )}
+                  </TBody>
+                </Table>
+              </Card>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* 4. TAB EXHIBITION */}
-        {activeTab === "exhibitions" && (
-          <div className="max-w-5xl space-y-6">
-            <h2 className="text-2xl font-bold">Exhibition Showcase (Marquee)</h2>
-            <form
-              onSubmit={(e) =>
-                handleAddItem(e, "exhibitions", newExhibition, setNewExhibition, {
-                  image_url: "",
-                  link: "",
-                })
-              }
-              className="bg-white p-6 rounded-2xl border flex flex-col md:flex-row gap-4 md:items-end"
-            >
-              <div className="flex-1">
-                <label className="text-xs font-bold block mb-1">Upload Gambar</label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  required={!newExhibition.image_url}
-                  onChange={(e) =>
-                    handleFileUpload(e, (url) =>
-                      setNewExhibition({ ...newExhibition, image_url: url })
-                    )
+          {/* 2. TAB MARKETPLACE */}
+          {activeTab === "marketplaces" && (
+            <div className="max-w-6xl space-y-6">
+              <PageHeader
+                title="Katalog Marketplace"
+                description="Katalog item official dengan harga Minecoin."
+              />
+
+              <Card>
+                <form
+                  onSubmit={(e) =>
+                    handleAddItem(e, "marketplaces", newMarketplace, setNewMarketplace, {
+                      title: "",
+                      content_type: "",
+                      image_url: "",
+                      price_minecoin: 0,
+                      link: "",
+                    })
                   }
-                />
-              </div>
-              <div className="flex-1">
-                <label className="text-xs font-bold block mb-1">Link Redirect</label>
-                <input
-                  type="text"
-                  value={newExhibition.link}
-                  onChange={(e) => setNewExhibition({ ...newExhibition, link: e.target.value })}
-                  className="w-full border rounded-xl px-4 py-2 text-sm"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={isUploading}
-                className="bg-blue-600 text-white px-6 py-2.5 rounded-xl font-bold text-sm"
-              >
-                Tambah Marquee
-              </button>
-            </form>
-            <div className="bg-white rounded-3xl border overflow-hidden">
-              <table className="w-full text-left">
-                <thead className="bg-gray-50 border-b">
-                  <tr>
-                    <th className="px-6 py-4 text-xs font-bold">GAMBAR</th>
-                    <th className="px-6 py-4 text-xs font-bold text-center">AKSI</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {exhibitions.map((exh) => (
-                    <tr key={exh.id} className="border-b">
-                      <td className="px-6 py-4">
-                        <img src={exh.image_url} className="w-24 h-14 object-cover rounded" />
-                      </td>
-                      <td className="px-6 py-4 text-center space-x-2">
-                        <button
-                          onClick={() => {
-                            setEditingItem(exh);
-                            setEditCategory("exhibitions");
-                          }}
-                          className="text-blue-600 font-bold text-xs bg-blue-50 px-3 py-1.5 rounded-lg"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleDeleteItem("exhibitions", exh.id)}
-                          className="text-red-600 font-bold text-xs bg-red-50 px-3 py-1.5 rounded-lg"
-                        >
-                          Hapus
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+                  className="space-y-5 p-5 md:p-6"
+                >
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <Field label="Nama item *">
+                      <Input
+                        type="text"
+                        required
+                        value={newMarketplace.title}
+                        onChange={(e) =>
+                          setNewMarketplace({ ...newMarketplace, title: e.target.value })
+                        }
+                      />
+                    </Field>
+                    <Field label="Harga (Minecoin) *">
+                      <Input
+                        type="number"
+                        required
+                        value={newMarketplace.price_minecoin}
+                        onChange={(e) =>
+                          setNewMarketplace({
+                            ...newMarketplace,
+                            price_minecoin: parseInt(e.target.value),
+                          })
+                        }
+                      />
+                    </Field>
+                    <Field
+                      label="Content type (contoh: Skin Pack, Survival Spawn) *"
+                      className="md:col-span-2"
+                    >
+                      <Input
+                        type="text"
+                        required
+                        value={newMarketplace.content_type}
+                        onChange={(e) =>
+                          setNewMarketplace({ ...newMarketplace, content_type: e.target.value })
+                        }
+                      />
+                    </Field>
+                    <Field label="Upload banner item *">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        required={!newMarketplace.image_url}
+                        onChange={(e) =>
+                          handleFileUpload(e, (url) =>
+                            setNewMarketplace({ ...newMarketplace, image_url: url })
+                          )
+                        }
+                        className={FILE_INPUT}
+                      />
+                    </Field>
+                    <Field label="Link eksternal Minecraft (opsional)">
+                      <Input
+                        type="text"
+                        value={newMarketplace.link}
+                        onChange={(e) =>
+                          setNewMarketplace({ ...newMarketplace, link: e.target.value })
+                        }
+                        placeholder="minecraft://..."
+                      />
+                    </Field>
+                  </div>
 
-        {/* 5. TAB TEAM */}
-        {activeTab === "team" && (
-          <div className="max-w-5xl space-y-6">
-            <h2 className="text-2xl font-bold">Team Members</h2>
-            <form
-              onSubmit={(e) =>
-                handleAddItem(e, "team", newTeam, setNewTeam, {
-                  name: "",
-                  role: "",
-                  image_url: "",
-                  bio: "",
-                  link_x: "",
-                  link_linkedin: "",
-                  link_website: "",
-                  link_instagram: "",
-                })
-              }
-              className="bg-white p-6 rounded-2xl border grid grid-cols-2 gap-4"
-            >
-              <div>
-                <label className="text-xs font-bold block mb-1">Nama Lengkap</label>
-                <input
-                  type="text"
-                  required
-                  value={newTeam.name}
-                  onChange={(e) => setNewTeam({ ...newTeam, name: e.target.value })}
-                  className="w-full border rounded-xl px-4 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold block mb-1">Jabatan</label>
-                <input
-                  type="text"
-                  required
-                  value={newTeam.role}
-                  onChange={(e) => setNewTeam({ ...newTeam, role: e.target.value })}
-                  className="w-full border rounded-xl px-4 py-2 text-sm"
-                />
-              </div>
-              <div className="col-span-2">
-                <label className="text-xs font-bold block mb-1">Bio Deskripsi</label>
-                <textarea
-                  rows={2}
-                  value={newTeam.bio}
-                  onChange={(e) => setNewTeam({ ...newTeam, bio: e.target.value })}
-                  className="w-full border rounded-xl px-4 py-2 text-sm resize-none"
-                />
-              </div>
-              <div className="col-span-2">
-                <label className="text-xs font-bold text-blue-600 block mb-1">
-                  Upload Foto Profil
-                </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  required={!newTeam.image_url}
-                  onChange={(e) =>
-                    handleFileUpload(e, (url) => setNewTeam({ ...newTeam, image_url: url }))
+                  <Button
+                    type="submit"
+                    icon={Plus}
+                    disabled={isUploading}
+                    className="w-full sm:w-auto"
+                  >
+                    Tambah item marketplace
+                  </Button>
+                </form>
+              </Card>
+
+              <Card>
+                <Table>
+                  <THead>
+                    <tr>
+                      <TH>Banner</TH>
+                      <TH>Item & info</TH>
+                      <TH align="center">Aksi</TH>
+                    </tr>
+                  </THead>
+                  <TBody>
+                    {marketplaces.length === 0 ? (
+                      <TableEmpty colSpan={3}>Belum ada item marketplace.</TableEmpty>
+                    ) : (
+                      marketplaces.map((m) => (
+                        <TR key={m.id}>
+                          <TD>
+                            <img
+                              src={m.image_url}
+                              className="h-14 w-20 rounded-lg border border-border object-cover"
+                            />
+                          </TD>
+                          <TD>
+                            <div className="font-bold text-ink">{m.title}</div>
+                            <div className="mt-1 text-xs text-ink-muted">
+                              {m.content_type} •{" "}
+                              <span className="font-bold text-brand-700">
+                                {m.price_minecoin} Minecoin
+                              </span>
+                            </div>
+                          </TD>
+                          <TD align="center">
+                            <div className="flex justify-center gap-2">
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                icon={Pencil}
+                                onClick={() => {
+                                  setEditingItem(m);
+                                  setEditCategory("marketplaces");
+                                }}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                icon={Trash2}
+                                onClick={() => handleDeleteItem("marketplaces", m.id)}
+                              >
+                                Hapus
+                              </Button>
+                            </div>
+                          </TD>
+                        </TR>
+                      ))
+                    )}
+                  </TBody>
+                </Table>
+              </Card>
+            </div>
+          )}
+
+          {/* 3. TAB PREMADE */}
+          {activeTab === "premades" && (
+            <div className="max-w-6xl space-y-6">
+              <PageHeader
+                title="Etalase Aset Premade"
+                description="Showcase asset premium dengan fitur filter kategori Aardvark style."
+              />
+
+              <Card>
+                <form
+                  onSubmit={(e) =>
+                    handleAddItem(e, "premades", newPremade, setNewPremade, {
+                      title: "",
+                      category: "Worlds",
+                      description: "",
+                      image_url: "",
+                      price_usd: 0.0,
+                      link: "",
+                    })
                   }
-                  className="text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold block mb-1">Link Website</label>
-                <input
-                  type="text"
-                  value={newTeam.link_website}
-                  onChange={(e) => setNewTeam({ ...newTeam, link_website: e.target.value })}
-                  className="w-full border rounded-xl px-4 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold block mb-1">Link Twitter (X)</label>
-                <input
-                  type="text"
-                  value={newTeam.link_x}
-                  onChange={(e) => setNewTeam({ ...newTeam, link_x: e.target.value })}
-                  className="w-full border rounded-xl px-4 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold block mb-1">Link LinkedIn</label>
-                <input
-                  type="text"
-                  value={newTeam.link_linkedin}
-                  onChange={(e) => setNewTeam({ ...newTeam, link_linkedin: e.target.value })}
-                  className="w-full border rounded-xl px-4 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold block mb-1">Link Instagram</label>
-                <input
-                  type="text"
-                  value={newTeam.link_instagram}
-                  onChange={(e) => setNewTeam({ ...newTeam, link_instagram: e.target.value })}
-                  className="w-full border rounded-xl px-4 py-2 text-sm"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={isUploading}
-                className="col-span-2 bg-blue-600 text-white py-3 rounded-xl font-bold text-sm"
-              >
-                + Tambah Anggota Tim
-              </button>
-            </form>
-            <div className="bg-white rounded-3xl border overflow-hidden">
-              <table className="w-full text-left">
-                <thead className="bg-gray-50 border-b">
-                  <tr>
-                    <th className="px-6 py-4 text-xs font-bold">PROFIL</th>
-                    <th className="px-6 py-4 text-xs font-bold">NAMA</th>
-                    <th className="px-6 py-4 text-xs font-bold text-center">AKSI</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {teamMembers.map((member) => (
-                    <tr key={member.id} className="border-b">
-                      <td className="px-6 py-4">
-                        <img
-                          src={member.image_url}
-                          className="w-10 h-10 rounded-full object-cover border"
-                        />
-                      </td>
-                      <td className="px-6 py-4 font-bold">
-                        {member.name}{" "}
-                        <span className="block text-xs font-normal text-gray-500">
-                          {member.role}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-center space-x-2">
-                        <button
-                          onClick={() => {
-                            setEditingItem(member);
-                            setEditCategory("team");
-                          }}
-                          className="text-blue-600 font-bold text-xs bg-blue-50 px-3 py-1.5 rounded-lg"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleDeleteItem("team", member.id)}
-                          className="text-red-600 font-bold text-xs bg-red-50 px-3 py-1.5 rounded-lg"
-                        >
-                          Hapus
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+                  className="space-y-5 p-5 md:p-6"
+                >
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <Field label="Nama aset *">
+                      <Input
+                        type="text"
+                        required
+                        value={newPremade.title}
+                        onChange={(e) => setNewPremade({ ...newPremade, title: e.target.value })}
+                      />
+                    </Field>
 
-        {/* 6. TAB CLIENTS */}
-        {activeTab === "clients" && (
-          <div className="max-w-4xl space-y-6">
-            <h2 className="text-2xl font-bold">Global Clients (Marquee)</h2>
-            <form
-              onSubmit={(e) =>
-                handleAddItem(e, "clients", newClient, setNewClient, { img: "", link: "" })
-              }
-              className="bg-white p-6 rounded-2xl border space-y-4"
-            >
-              <div>
-                <label className="text-xs font-bold block mb-1 text-blue-600">
-                  Upload Logo Client *
-                </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  required={!newClient.img}
-                  onChange={(e) =>
-                    handleFileUpload(e, (url) => setNewClient({ ...newClient, img: url }))
+                    <Field label="Kategori filter *">
+                      <Select
+                        required
+                        value={newPremade.category}
+                        onChange={(e) => setNewPremade({ ...newPremade, category: e.target.value })}
+                      >
+                        <option value="Worlds">Worlds / Maps</option>
+                        <option value="Hubs">Hubs & Lobbies</option>
+                        <option value="Arenas">Arenas</option>
+                        <option value="Organics">Organics / Models</option>
+                        <option value="Setups">Server Setups</option>
+                      </Select>
+                    </Field>
+
+                    <Field label="Deskripsi pendek *" className="md:col-span-2">
+                      <Textarea
+                        required
+                        rows={2}
+                        value={newPremade.description}
+                        onChange={(e) =>
+                          setNewPremade({ ...newPremade, description: e.target.value })
+                        }
+                      />
+                    </Field>
+
+                    <Field label="Harga ($ USD) *">
+                      <Input
+                        type="number"
+                        step="0.01"
+                        required
+                        value={newPremade.price_usd}
+                        onChange={(e) =>
+                          setNewPremade({ ...newPremade, price_usd: parseFloat(e.target.value) })
+                        }
+                      />
+                    </Field>
+
+                    <Field label="Upload gambar aset *">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        required={!newPremade.image_url}
+                        onChange={(e) =>
+                          handleFileUpload(e, (url) =>
+                            setNewPremade({ ...newPremade, image_url: url })
+                          )
+                        }
+                        className={FILE_INPUT}
+                      />
+                    </Field>
+
+                    <Field label="Direct link (beli/download)" className="md:col-span-2">
+                      <Input
+                        type="text"
+                        value={newPremade.link}
+                        onChange={(e) => setNewPremade({ ...newPremade, link: e.target.value })}
+                        placeholder="https://..."
+                      />
+                    </Field>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    icon={Plus}
+                    disabled={isUploading}
+                    className="w-full sm:w-auto"
+                  >
+                    Tambah aset premade
+                  </Button>
+                </form>
+              </Card>
+
+              <Card>
+                <Table>
+                  <THead>
+                    <tr>
+                      <TH>Gambar</TH>
+                      <TH>Info aset</TH>
+                      <TH align="center">Aksi</TH>
+                    </tr>
+                  </THead>
+                  <TBody>
+                    {premades.length === 0 ? (
+                      <TableEmpty colSpan={3}>Belum ada aset premade.</TableEmpty>
+                    ) : (
+                      premades.map((p) => (
+                        <TR key={p.id}>
+                          <TD>
+                            <img
+                              src={p.image_url}
+                              className="h-14 w-20 rounded-lg border border-border object-cover"
+                            />
+                          </TD>
+                          <TD>
+                            <div className="font-bold text-ink">{p.title}</div>
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                              <Badge tone="brand">{p.category || "Worlds"}</Badge>
+                              <span className="font-bold text-ink">${p.price_usd}</span>
+                            </div>
+                          </TD>
+                          <TD align="center">
+                            <div className="flex justify-center gap-2">
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                icon={Pencil}
+                                onClick={() => {
+                                  setEditingItem(p);
+                                  setEditCategory("premades");
+                                }}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                icon={Trash2}
+                                onClick={() => handleDeleteItem("premades", p.id)}
+                              >
+                                Hapus
+                              </Button>
+                            </div>
+                          </TD>
+                        </TR>
+                      ))
+                    )}
+                  </TBody>
+                </Table>
+              </Card>
+            </div>
+          )}
+
+          {/* 4. TAB EXHIBITION */}
+          {activeTab === "exhibitions" && (
+            <div className="max-w-5xl space-y-6">
+              <PageHeader
+                title="Galeri Exhibition (Marquee)"
+                description="Gambar yang berjalan di marquee Exhibition, opsional dengan link redirect."
+              />
+
+              <Card>
+                <form
+                  onSubmit={(e) =>
+                    handleAddItem(e, "exhibitions", newExhibition, setNewExhibition, {
+                      image_url: "",
+                      link: "",
+                    })
                   }
-                />
-                {newClient.img && (
-                  <img
-                    src={newClient.img}
-                    className="h-14 mt-2 object-contain bg-gray-50 p-2 rounded border"
-                  />
-                )}
-              </div>
-              <div>
-                <label className="text-xs font-bold block mb-1">
-                  Link Website Client (Opsional)
-                </label>
-                <input
-                  type="text"
-                  value={newClient.link}
-                  onChange={(e) => setNewClient({ ...newClient, link: e.target.value })}
-                  className="w-full border rounded-xl px-4 py-2"
-                  placeholder="https://..."
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={isUploading}
-                className="w-full bg-blue-600 text-white py-3 rounded-xl font-bold"
-              >
-                + Tambah Client
-              </button>
-            </form>
+                  className="flex flex-col gap-4 p-5 md:flex-row md:items-end md:p-6"
+                >
+                  <Field label="Upload gambar" className="md:flex-1">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      required={!newExhibition.image_url}
+                      onChange={(e) =>
+                        handleFileUpload(e, (url) =>
+                          setNewExhibition({ ...newExhibition, image_url: url })
+                        )
+                      }
+                      className={FILE_INPUT}
+                    />
+                  </Field>
+                  <Field label="Link redirect" className="md:flex-1">
+                    <Input
+                      type="text"
+                      value={newExhibition.link}
+                      onChange={(e) => setNewExhibition({ ...newExhibition, link: e.target.value })}
+                    />
+                  </Field>
+                  <Button type="submit" icon={Plus} disabled={isUploading}>
+                    Tambah marquee
+                  </Button>
+                </form>
+              </Card>
 
-            <div className="bg-white rounded-3xl border overflow-hidden">
-              <table className="w-full text-left">
-                <thead className="bg-gray-50 border-b">
-                  <tr>
-                    <th className="px-6 py-4 text-xs font-bold">LOGO</th>
-                    <th className="px-6 py-4 text-xs font-bold">LINK TUJUAN</th>
-                    <th className="px-6 py-4 text-xs font-bold text-center">AKSI</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {clients.map((c) => (
-                    <tr key={c.id} className="border-b hover:bg-gray-50">
-                      <td className="px-6 py-4">
-                        <img src={c.img} className="h-10 object-contain" />
-                      </td>
-                      <td className="px-6 py-4 text-sm text-blue-600 truncate max-w-xs">
-                        {c.link || "-"}
-                      </td>
-                      <td className="px-6 py-4 text-center space-x-2">
-                        <button
-                          onClick={() => {
-                            setEditingItem(c);
-                            setEditCategory("clients");
-                          }}
-                          className="text-blue-600 font-bold text-xs bg-blue-50 px-3 py-1.5 rounded-lg"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleDeleteItem("clients", c.id)}
-                          className="text-red-600 font-bold text-xs bg-red-50 px-3 py-1.5 rounded-lg"
-                        >
-                          Hapus
-                        </button>
-                      </td>
+              <Card>
+                <Table>
+                  <THead>
+                    <tr>
+                      <TH>Gambar</TH>
+                      <TH align="center">Aksi</TH>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </THead>
+                  <TBody>
+                    {exhibitions.length === 0 ? (
+                      <TableEmpty colSpan={2}>Belum ada gambar exhibition.</TableEmpty>
+                    ) : (
+                      exhibitions.map((exh) => (
+                        <TR key={exh.id}>
+                          <TD>
+                            <img
+                              src={exh.image_url}
+                              className="h-14 w-24 rounded-lg border border-border object-cover"
+                            />
+                          </TD>
+                          <TD align="center">
+                            <div className="flex justify-center gap-2">
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                icon={Pencil}
+                                onClick={() => {
+                                  setEditingItem(exh);
+                                  setEditCategory("exhibitions");
+                                }}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                icon={Trash2}
+                                onClick={() => handleDeleteItem("exhibitions", exh.id)}
+                              >
+                                Hapus
+                              </Button>
+                            </div>
+                          </TD>
+                        </TR>
+                      ))
+                    )}
+                  </TBody>
+                </Table>
+              </Card>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+
+          {/* 5. TAB TEAM */}
+          {activeTab === "team" && (
+            <div className="max-w-5xl space-y-6">
+              <PageHeader
+                title="Anggota Tim"
+                description="Profil tim yang tampil di website, lengkap dengan link media sosial."
+              />
+
+              <Card>
+                <form
+                  onSubmit={(e) =>
+                    handleAddItem(e, "team", newTeam, setNewTeam, {
+                      name: "",
+                      role: "",
+                      image_url: "",
+                      bio: "",
+                      link_x: "",
+                      link_linkedin: "",
+                      link_website: "",
+                      link_instagram: "",
+                    })
+                  }
+                  className="grid grid-cols-1 gap-4 p-5 md:grid-cols-2 md:p-6"
+                >
+                  <Field label="Nama lengkap">
+                    <Input
+                      type="text"
+                      required
+                      value={newTeam.name}
+                      onChange={(e) => setNewTeam({ ...newTeam, name: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Jabatan">
+                    <Input
+                      type="text"
+                      required
+                      value={newTeam.role}
+                      onChange={(e) => setNewTeam({ ...newTeam, role: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Bio deskripsi" className="md:col-span-2">
+                    <Textarea
+                      rows={2}
+                      value={newTeam.bio}
+                      onChange={(e) => setNewTeam({ ...newTeam, bio: e.target.value })}
+                      className="resize-none"
+                    />
+                  </Field>
+                  <Field label="Upload foto profil" className="md:col-span-2">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      required={!newTeam.image_url}
+                      onChange={(e) =>
+                        handleFileUpload(e, (url) => setNewTeam({ ...newTeam, image_url: url }))
+                      }
+                      className={FILE_INPUT}
+                    />
+                  </Field>
+                  <Field label="Link website">
+                    <Input
+                      type="text"
+                      value={newTeam.link_website}
+                      onChange={(e) => setNewTeam({ ...newTeam, link_website: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Link Twitter (X)">
+                    <Input
+                      type="text"
+                      value={newTeam.link_x}
+                      onChange={(e) => setNewTeam({ ...newTeam, link_x: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Link LinkedIn">
+                    <Input
+                      type="text"
+                      value={newTeam.link_linkedin}
+                      onChange={(e) => setNewTeam({ ...newTeam, link_linkedin: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Link Instagram">
+                    <Input
+                      type="text"
+                      value={newTeam.link_instagram}
+                      onChange={(e) => setNewTeam({ ...newTeam, link_instagram: e.target.value })}
+                    />
+                  </Field>
+                  <div className="pt-1 md:col-span-2">
+                    <Button
+                      type="submit"
+                      icon={Plus}
+                      disabled={isUploading}
+                      className="w-full sm:w-auto"
+                    >
+                      Tambah anggota tim
+                    </Button>
+                  </div>
+                </form>
+              </Card>
+
+              <Card>
+                <Table>
+                  <THead>
+                    <tr>
+                      <TH>Profil</TH>
+                      <TH>Nama</TH>
+                      <TH align="center">Aksi</TH>
+                    </tr>
+                  </THead>
+                  <TBody>
+                    {teamMembers.length === 0 ? (
+                      <TableEmpty colSpan={3}>Belum ada anggota tim.</TableEmpty>
+                    ) : (
+                      teamMembers.map((member) => (
+                        <TR key={member.id}>
+                          <TD>
+                            <img
+                              src={member.image_url}
+                              className="h-10 w-10 rounded-full border border-border object-cover"
+                            />
+                          </TD>
+                          <TD className="font-bold text-ink">
+                            {member.name}
+                            <span className="block text-xs font-normal text-ink-muted">
+                              {member.role}
+                            </span>
+                          </TD>
+                          <TD align="center">
+                            <div className="flex justify-center gap-2">
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                icon={Pencil}
+                                onClick={() => {
+                                  setEditingItem(member);
+                                  setEditCategory("team");
+                                }}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                icon={Trash2}
+                                onClick={() => handleDeleteItem("team", member.id)}
+                              >
+                                Hapus
+                              </Button>
+                            </div>
+                          </TD>
+                        </TR>
+                      ))
+                    )}
+                  </TBody>
+                </Table>
+              </Card>
+            </div>
+          )}
+
+          {/* 6. TAB CLIENTS */}
+          {activeTab === "clients" && (
+            <div className="max-w-4xl space-y-6">
+              <PageHeader
+                title="Klien Global (Marquee)"
+                description="Logo klien yang berjalan di marquee, opsional dengan link ke website klien."
+              />
+
+              <Card>
+                <form
+                  onSubmit={(e) =>
+                    handleAddItem(e, "clients", newClient, setNewClient, { img: "", link: "" })
+                  }
+                  className="space-y-5 p-5 md:p-6"
+                >
+                  <div className="rounded-2xl border border-border bg-surface-muted p-4">
+                    <Field label="Upload logo klien *">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        required={!newClient.img}
+                        onChange={(e) =>
+                          handleFileUpload(e, (url) => setNewClient({ ...newClient, img: url }))
+                        }
+                        className={FILE_INPUT}
+                      />
+                    </Field>
+                    {newClient.img && (
+                      <img
+                        src={newClient.img}
+                        className="mt-3 h-14 max-w-full rounded-lg border border-border bg-surface object-contain p-2"
+                      />
+                    )}
+                  </div>
+                  <Field label="Link website klien (opsional)">
+                    <Input
+                      type="text"
+                      value={newClient.link}
+                      onChange={(e) => setNewClient({ ...newClient, link: e.target.value })}
+                      placeholder="https://..."
+                    />
+                  </Field>
+                  <Button
+                    type="submit"
+                    icon={Plus}
+                    disabled={isUploading}
+                    className="w-full sm:w-auto"
+                  >
+                    Tambah klien
+                  </Button>
+                </form>
+              </Card>
+
+              <Card>
+                <Table>
+                  <THead>
+                    <tr>
+                      <TH>Logo</TH>
+                      <TH>Link tujuan</TH>
+                      <TH align="center">Aksi</TH>
+                    </tr>
+                  </THead>
+                  <TBody>
+                    {clients.length === 0 ? (
+                      <TableEmpty colSpan={3}>Belum ada klien.</TableEmpty>
+                    ) : (
+                      clients.map((c) => (
+                        <TR key={c.id}>
+                          <TD>
+                            <img src={c.img} className="h-10 w-auto max-w-32 object-contain" />
+                          </TD>
+                          <TD className="max-w-xs truncate text-brand-600">{c.link || "-"}</TD>
+                          <TD align="center">
+                            <div className="flex justify-center gap-2">
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                icon={Pencil}
+                                onClick={() => {
+                                  setEditingItem(c);
+                                  setEditCategory("clients");
+                                }}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                icon={Trash2}
+                                onClick={() => handleDeleteItem("clients", c.id)}
+                              >
+                                Hapus
+                              </Button>
+                            </div>
+                          </TD>
+                        </TR>
+                      ))
+                    )}
+                  </TBody>
+                </Table>
+              </Card>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ==============================================
-          POPUP MODAL EDIT DATA BERSAMA
+          MODAL EDIT DATA BERSAMA
       ============================================== */}
       {editingItem && (
-        <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 cursor-pointer"
-          onClick={() => {
-            setEditingItem(null);
-            setEditCategory(null);
-          }}
+        <Modal
+          title={`Edit data ${EDIT_LABEL[editCategory ?? ""] ?? editCategory ?? ""}`}
+          onClose={closeEditModal}
+          width="max-w-2xl"
+          footer={
+            <div className="flex gap-3">
+              <Button
+                type="submit"
+                form={EDIT_FORM_ID}
+                icon={Save}
+                disabled={isUploading}
+                className="flex-1"
+              >
+                Simpan perubahan
+              </Button>
+              <Button variant="secondary" onClick={closeEditModal}>
+                Batal
+              </Button>
+            </div>
+          }
         >
-          <div
-            className="bg-white rounded-3xl p-8 max-w-2xl w-full space-y-4 max-h-[90vh] overflow-y-auto cursor-default shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-xl font-black text-gray-900 border-b pb-2">
-              Edit Data {editCategory?.toUpperCase()}
-            </h3>
-
-            <form onSubmit={handleUpdateItem} className="space-y-4">
-              <div className="p-4 bg-gray-50 border rounded-xl">
-                <label className="text-xs font-bold block mb-2 text-blue-700">
-                  Ganti Gambar/Thumbnail Utama
-                </label>
+          <form id={EDIT_FORM_ID} onSubmit={handleUpdateItem} className="space-y-5">
+            <div className="rounded-2xl border border-border bg-surface-muted p-4">
+              <Field label="Ganti gambar/thumbnail utama">
                 <input
                   type="file"
                   accept="image/*"
@@ -1247,287 +1348,228 @@ export default function AdminLandingCMS() {
                       setEditingItem({ ...editingItem, image_url: url, thumbnail_url: url })
                     )
                   }
-                  className="text-xs"
+                  className={FILE_INPUT}
                 />
-                {(editingItem.image_url || editingItem.thumbnail_url) && (
-                  <img
-                    src={editingItem.image_url || editingItem.thumbnail_url}
-                    className="h-16 mt-3 object-cover rounded border shadow-sm"
-                  />
-                )}
-              </div>
+              </Field>
+              {(editingItem.image_url || editingItem.thumbnail_url) && (
+                <img
+                  src={editingItem.image_url || editingItem.thumbnail_url}
+                  className="mt-3 h-16 max-w-full rounded-lg border border-border object-cover"
+                />
+              )}
+            </div>
 
-              {editCategory === "commissions" && (
-                <div className="p-4 bg-blue-50 border border-blue-100 rounded-xl">
-                  <label className="text-xs font-bold block mb-2 text-blue-700">
-                    Tambah Gambar Galeri (Carousel)
-                  </label>
+            {editCategory === "commissions" && (
+              <div className="rounded-2xl border border-brand-600/20 bg-brand-600/5 p-4">
+                <Field label="Tambah gambar galeri (carousel)">
                   <input
                     type="file"
                     accept="image/*"
                     multiple
                     onChange={(e) => handleGalleryUpload(e, true)}
-                    className="text-xs"
+                    className={FILE_INPUT}
                   />
-                  <div className="flex gap-2 mt-3 overflow-x-auto pb-2">
-                    {editingItem.gallery_urls &&
-                      editingItem.gallery_urls
-                        .split(",")
-                        .filter(Boolean)
-                        .map((url: string, i: number) => (
-                          <div key={i} className="relative group flex-shrink-0">
-                            <img src={url} className="h-14 w-14 object-cover rounded border" />
-                            <button
-                              type="button"
-                              onClick={() => removeGalleryUrl(url, true)}
-                              className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-5 h-5 text-[10px] hidden group-hover:flex items-center justify-center font-bold"
-                            >
-                              X
-                            </button>
-                          </div>
-                        ))}
-                  </div>
+                </Field>
+                <div className="mt-1 flex gap-3 overflow-x-auto pb-2 pr-2 pt-2">
+                  {editingItem.gallery_urls &&
+                    editingItem.gallery_urls
+                      .split(",")
+                      .filter(Boolean)
+                      .map((url: string, i: number) => (
+                        <div key={i} className="group relative shrink-0">
+                          <img
+                            src={url}
+                            className="h-14 w-14 rounded-lg border border-border object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeGalleryUrl(url, true)}
+                            aria-label="Hapus gambar dari galeri"
+                            className="absolute -right-2 -top-2 hidden h-5 w-5 items-center justify-center rounded-full bg-danger text-white group-hover:flex"
+                          >
+                            <X size={12} aria-hidden="true" />
+                          </button>
+                        </div>
+                      ))}
                 </div>
-              )}
+              </div>
+            )}
 
-              {/* INPUT TEKS & TAHUN/KATEGORI */}
-              {(editCategory === "commissions" ||
-                editCategory === "marketplaces" ||
-                editCategory === "premades") && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-xs font-bold block mb-1">Judul Project/Item</label>
-                    <input
+            {/* INPUT TEKS & TAHUN/KATEGORI */}
+            {(editCategory === "commissions" ||
+              editCategory === "marketplaces" ||
+              editCategory === "premades") && (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <Field label="Judul project/item">
+                  <Input
+                    type="text"
+                    value={editingItem.title || ""}
+                    onChange={(e) => setEditingItem({ ...editingItem, title: e.target.value })}
+                  />
+                </Field>
+
+                {editCategory === "commissions" && (
+                  <Field label="Tahun project">
+                    <Input
                       type="text"
-                      value={editingItem.title || ""}
-                      onChange={(e) => setEditingItem({ ...editingItem, title: e.target.value })}
-                      className="w-full border rounded-xl px-4 py-2"
+                      value={editingItem.year || ""}
+                      onChange={(e) => setEditingItem({ ...editingItem, year: e.target.value })}
                     />
-                  </div>
+                  </Field>
+                )}
 
-                  {editCategory === "commissions" && (
-                    <div>
-                      <label className="text-xs font-bold block mb-1 text-blue-600">
-                        Tahun Project
-                      </label>
-                      <input
-                        type="text"
-                        value={editingItem.year || ""}
-                        onChange={(e) => setEditingItem({ ...editingItem, year: e.target.value })}
-                        className="w-full border rounded-xl px-4 py-2 bg-blue-50"
-                      />
-                    </div>
-                  )}
+                {editCategory === "premades" && (
+                  <Field label="Kategori filter">
+                    <Select
+                      value={editingItem.category || "Worlds"}
+                      onChange={(e) => setEditingItem({ ...editingItem, category: e.target.value })}
+                    >
+                      <option value="Worlds">Worlds / Maps</option>
+                      <option value="Hubs">Hubs & Lobbies</option>
+                      <option value="Arenas">Arenas</option>
+                      <option value="Organics">Organics / Models</option>
+                      <option value="Setups">Server Setups</option>
+                    </Select>
+                  </Field>
+                )}
+              </div>
+            )}
 
-                  {editCategory === "premades" && (
-                    <div>
-                      <label className="text-xs font-bold block mb-1 text-blue-600">
-                        Kategori Filter
-                      </label>
-                      <select
-                        value={editingItem.category || "Worlds"}
-                        onChange={(e) =>
-                          setEditingItem({ ...editingItem, category: e.target.value })
-                        }
-                        className="w-full rounded-xl border px-4 py-2 bg-white"
-                      >
-                        <option value="Worlds">Worlds / Maps</option>
-                        <option value="Hubs">Hubs & Lobbies</option>
-                        <option value="Arenas">Arenas</option>
-                        <option value="Organics">Organics / Models</option>
-                        <option value="Setups">Server Setups</option>
-                      </select>
-                    </div>
-                  )}
-                </div>
-              )}
+            {(editCategory === "commissions" || editCategory === "premades") && (
+              <Field label="Deskripsi">
+                <Textarea
+                  rows={3}
+                  value={editingItem.description || ""}
+                  onChange={(e) => setEditingItem({ ...editingItem, description: e.target.value })}
+                  className="resize-none"
+                />
+              </Field>
+            )}
 
-              {(editCategory === "commissions" || editCategory === "premades") && (
-                <div>
-                  <label className="text-xs font-bold block mb-1">Deskripsi</label>
-                  <textarea
-                    rows={3}
-                    value={editingItem.description || ""}
+            {editCategory === "marketplaces" && (
+              <>
+                <Field label="Content type (Skin Pack, World, dll)">
+                  <Input
+                    type="text"
+                    value={editingItem.content_type || ""}
                     onChange={(e) =>
-                      setEditingItem({ ...editingItem, description: e.target.value })
+                      setEditingItem({ ...editingItem, content_type: e.target.value })
                     }
-                    className="w-full border rounded-xl px-4 py-2 resize-none"
                   />
-                </div>
-              )}
-
-              {editCategory === "marketplaces" && (
-                <>
-                  <div>
-                    <label className="text-xs font-bold block mb-1">
-                      Content Type (Skin Pack, World, dll)
-                    </label>
-                    <input
-                      type="text"
-                      value={editingItem.content_type || ""}
-                      onChange={(e) =>
-                        setEditingItem({ ...editingItem, content_type: e.target.value })
-                      }
-                      className="w-full border rounded-xl px-4 py-2"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold block mb-1 text-emerald-600">
-                      Harga (Minecoin)
-                    </label>
-                    <input
-                      type="number"
-                      value={editingItem.price_minecoin || 0}
-                      onChange={(e) =>
-                        setEditingItem({ ...editingItem, price_minecoin: parseInt(e.target.value) })
-                      }
-                      className="w-full border rounded-xl px-4 py-2 bg-emerald-50"
-                    />
-                  </div>
-                </>
-              )}
-
-              {editCategory === "premades" && (
-                <div>
-                  <label className="text-xs font-bold block mb-1 text-green-700">
-                    Harga ($ USD)
-                  </label>
-                  <input
+                </Field>
+                <Field label="Harga (Minecoin)">
+                  <Input
                     type="number"
-                    step="0.01"
-                    value={editingItem.price_usd || 0}
+                    value={editingItem.price_minecoin || 0}
                     onChange={(e) =>
-                      setEditingItem({ ...editingItem, price_usd: parseFloat(e.target.value) })
+                      setEditingItem({ ...editingItem, price_minecoin: parseInt(e.target.value) })
                     }
-                    className="w-full border rounded-xl px-4 py-2 bg-green-50"
                   />
-                </div>
-              )}
+                </Field>
+              </>
+            )}
 
-              {editCategory === "team" && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-xs font-bold block mb-1">Nama</label>
-                    <input
-                      type="text"
-                      value={editingItem.name || ""}
-                      onChange={(e) => setEditingItem({ ...editingItem, name: e.target.value })}
-                      className="w-full border rounded-xl px-4 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold block mb-1">Jabatan</label>
-                    <input
-                      type="text"
-                      value={editingItem.role || ""}
-                      onChange={(e) => setEditingItem({ ...editingItem, role: e.target.value })}
-                      className="w-full border rounded-xl px-4 py-2 text-sm"
-                    />
-                  </div>
-                  <div className="col-span-2">
-                    <label className="text-xs font-bold block mb-1">Bio</label>
-                    <textarea
-                      rows={2}
-                      value={editingItem.bio || ""}
-                      onChange={(e) => setEditingItem({ ...editingItem, bio: e.target.value })}
-                      className="w-full border rounded-xl px-4 py-2 text-sm resize-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold block mb-1">Link Web</label>
-                    <input
-                      type="text"
-                      value={editingItem.link_website || ""}
-                      onChange={(e) =>
-                        setEditingItem({ ...editingItem, link_website: e.target.value })
-                      }
-                      className="w-full border rounded-xl px-4 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold block mb-1">Link Twitter</label>
-                    <input
-                      type="text"
-                      value={editingItem.link_x || ""}
-                      onChange={(e) => setEditingItem({ ...editingItem, link_x: e.target.value })}
-                      className="w-full border rounded-xl px-4 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold block mb-1">Link LinkedIn</label>
-                    <input
-                      type="text"
-                      value={editingItem.link_linkedin || ""}
-                      onChange={(e) =>
-                        setEditingItem({ ...editingItem, link_linkedin: e.target.value })
-                      }
-                      className="w-full border rounded-xl px-4 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold block mb-1">Link Instagram</label>
-                    <input
-                      type="text"
-                      value={editingItem.link_instagram || ""}
-                      onChange={(e) =>
-                        setEditingItem({ ...editingItem, link_instagram: e.target.value })
-                      }
-                      className="w-full border rounded-xl px-4 py-2 text-sm"
-                    />
-                  </div>
-                </div>
-              )}
+            {editCategory === "premades" && (
+              <Field label="Harga ($ USD)">
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={editingItem.price_usd || 0}
+                  onChange={(e) =>
+                    setEditingItem({ ...editingItem, price_usd: parseFloat(e.target.value) })
+                  }
+                />
+              </Field>
+            )}
 
-              {editCategory === "clients" && (
-                <div>
-                  <label className="text-xs font-bold block mb-1">Nama Perusahaan</label>
-                  <input
+            {editCategory === "team" && (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <Field label="Nama">
+                  <Input
                     type="text"
                     value={editingItem.name || ""}
                     onChange={(e) => setEditingItem({ ...editingItem, name: e.target.value })}
-                    className="w-full border rounded-xl px-4 py-2"
                   />
-                </div>
-              )}
-
-              {(editCategory === "commissions" ||
-                editCategory === "marketplaces" ||
-                editCategory === "premades" ||
-                editCategory === "exhibitions") && (
-                <div>
-                  <label className="text-xs font-bold block mb-1">Link Tujuan / Redirect</label>
-                  <input
+                </Field>
+                <Field label="Jabatan">
+                  <Input
                     type="text"
-                    value={editingItem.link || ""}
-                    onChange={(e) => setEditingItem({ ...editingItem, link: e.target.value })}
-                    className="w-full border rounded-xl px-4 py-2"
+                    value={editingItem.role || ""}
+                    onChange={(e) => setEditingItem({ ...editingItem, role: e.target.value })}
                   />
-                </div>
-              )}
-
-              <div className="flex gap-3 pt-6 border-t mt-4">
-                <button
-                  type="submit"
-                  disabled={isUploading}
-                  className="flex-1 bg-blue-600 text-white py-3 rounded-xl font-bold text-sm"
-                >
-                  Simpan Perubahan
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingItem(null);
-                    setEditCategory(null);
-                  }}
-                  className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-3 rounded-xl font-bold text-sm"
-                >
-                  Batal
-                </button>
+                </Field>
+                <Field label="Bio" className="md:col-span-2">
+                  <Textarea
+                    rows={2}
+                    value={editingItem.bio || ""}
+                    onChange={(e) => setEditingItem({ ...editingItem, bio: e.target.value })}
+                    className="resize-none"
+                  />
+                </Field>
+                <Field label="Link web">
+                  <Input
+                    type="text"
+                    value={editingItem.link_website || ""}
+                    onChange={(e) =>
+                      setEditingItem({ ...editingItem, link_website: e.target.value })
+                    }
+                  />
+                </Field>
+                <Field label="Link Twitter">
+                  <Input
+                    type="text"
+                    value={editingItem.link_x || ""}
+                    onChange={(e) => setEditingItem({ ...editingItem, link_x: e.target.value })}
+                  />
+                </Field>
+                <Field label="Link LinkedIn">
+                  <Input
+                    type="text"
+                    value={editingItem.link_linkedin || ""}
+                    onChange={(e) =>
+                      setEditingItem({ ...editingItem, link_linkedin: e.target.value })
+                    }
+                  />
+                </Field>
+                <Field label="Link Instagram">
+                  <Input
+                    type="text"
+                    value={editingItem.link_instagram || ""}
+                    onChange={(e) =>
+                      setEditingItem({ ...editingItem, link_instagram: e.target.value })
+                    }
+                  />
+                </Field>
               </div>
-            </form>
-          </div>
-        </div>
+            )}
+
+            {editCategory === "clients" && (
+              <Field label="Nama perusahaan">
+                <Input
+                  type="text"
+                  value={editingItem.name || ""}
+                  onChange={(e) => setEditingItem({ ...editingItem, name: e.target.value })}
+                />
+              </Field>
+            )}
+
+            {(editCategory === "commissions" ||
+              editCategory === "marketplaces" ||
+              editCategory === "premades" ||
+              editCategory === "exhibitions") && (
+              <Field label="Link tujuan / redirect">
+                <Input
+                  type="text"
+                  value={editingItem.link || ""}
+                  onChange={(e) => setEditingItem({ ...editingItem, link: e.target.value })}
+                />
+              </Field>
+            )}
+          </form>
+        </Modal>
       )}
-    </div>
+
+      {confirmDialog}
+    </PortalShell>
   );
 }
