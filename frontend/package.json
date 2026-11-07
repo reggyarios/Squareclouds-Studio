@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "eslint \"src/app/(portal)\" src/components/portal src/lib"
   },
   "dependencies": {
     "@tailwindcss/typography": "^0.5.20",
