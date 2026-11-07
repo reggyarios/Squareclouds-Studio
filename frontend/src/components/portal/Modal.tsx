@@ -6,7 +6,9 @@
 // - scroll halaman di belakang dikunci selama modal terbuka;
 // - isProcessing: backdrop, Escape, dan Tutup diabaikan selama form dikirim.
 // useConfirmDialog di bawah adalah pengganti window.confirm yang memakai Modal ini.
+import { X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+import { Button } from "./Button";
 
 // Modal yang sedang terbuka, urut buka. Escape hanya menutup yang paling atas
 // (mis. konfirmasi hapus di atas modal Pendapatan & Payout), dan scroll body
@@ -100,7 +102,7 @@ export function Modal({
 
   return (
     <div
-      className={`fixed inset-0 ${zIndex} flex items-center justify-center bg-black/50 p-4`}
+      className={`fixed inset-0 ${zIndex} flex items-center justify-center bg-ink/50 p-3 backdrop-blur-sm sm:p-4`}
       onMouseDown={(e) => {
         pressedOnBackdrop.current = e.target === e.currentTarget;
       }}
@@ -116,29 +118,32 @@ export function Modal({
         aria-labelledby={titleId}
         aria-busy={isProcessing || undefined}
         tabIndex={-1}
-        className={`flex max-h-[90vh] w-full ${width} flex-col overflow-hidden rounded-3xl bg-white shadow-xl outline-none`}
+        className={`flex max-h-[90vh] w-full ${width} flex-col overflow-hidden rounded-3xl border border-border bg-surface shadow-2xl outline-none`}
       >
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-gray-100 px-6 py-5 md:px-8">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-5 py-4 md:px-8 md:py-5">
           <div className="min-w-0">
-            <h3 id={titleId} className="text-xl font-bold">
+            <h3 id={titleId} className="font-heading text-xl font-black tracking-tight text-ink">
               {title}
             </h3>
-            {subtitle && <p className="text-sm text-gray-500">{subtitle}</p>}
+            {subtitle && <p className="mt-0.5 break-words text-sm text-ink-muted">{subtitle}</p>}
           </div>
           {showCloseButton && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={X}
               onClick={requestClose}
               disabled={isProcessing}
-              className="shrink-0 rounded-xl bg-gray-100 px-4 py-2 text-sm font-bold transition hover:bg-gray-200 disabled:opacity-50"
             >
               Tutup
-            </button>
+            </Button>
           )}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 md:px-8">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 md:px-8 md:py-6">{children}</div>
         {footer && (
-          <div className="shrink-0 border-t border-gray-100 px-6 py-4 md:px-8">{footer}</div>
+          <div className="shrink-0 border-t border-border bg-surface-muted px-5 py-4 md:px-8">
+            {footer}
+          </div>
         )}
       </div>
     </div>
@@ -183,29 +188,18 @@ export function useConfirmDialog(): [(options: ConfirmOptions) => Promise<boolea
       zIndex="z-[60]"
       showCloseButton={false}
       footer={
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           {/* Fokus awal di Batal: Enter tidak langsung menjalankan tindakan berbahaya. */}
-          <button
-            type="button"
-            autoFocus
-            onClick={() => finish(false)}
-            className="rounded-xl bg-gray-100 px-5 py-2 text-sm font-bold transition hover:bg-gray-200"
-          >
+          <Button variant="secondary" autoFocus onClick={() => finish(false)}>
             Batal
-          </button>
-          <button
-            type="button"
-            onClick={() => finish(true)}
-            className={`rounded-xl px-5 py-2 text-sm font-bold text-white transition ${
-              pending.danger ? "bg-red-600 hover:bg-red-700" : "bg-blue-600 hover:bg-blue-700"
-            }`}
-          >
+          </Button>
+          <Button variant={pending.danger ? "danger" : "primary"} onClick={() => finish(true)}>
             {pending.confirmLabel ?? "Ya"}
-          </button>
+          </Button>
         </div>
       }
     >
-      <div className="whitespace-pre-line text-sm text-gray-700">{pending.message}</div>
+      <div className="whitespace-pre-line text-sm leading-relaxed text-ink">{pending.message}</div>
     </Modal>
   );
 
