@@ -2,8 +2,39 @@
 
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  Banknote,
+  ChartColumn,
+  Check,
+  ExternalLink,
+  MailCheck,
+  MailX,
+  Package,
+  RefreshCw,
+  Save,
+  Send,
+  Settings,
+  SlidersHorizontal,
+  Trash2,
+  TriangleAlert,
+  Upload,
+  UserPlus,
+  Users,
+  Wallet,
+  X,
+} from "lucide-react";
+import { Alert, alertTone } from "@/components/portal/Alert";
+import { AccountStatusBadge, Badge, ContentStatusBadge } from "@/components/portal/Badge";
+import { Button } from "@/components/portal/Button";
+import { Card, CardHeader } from "@/components/portal/Card";
+import { EmptyState } from "@/components/portal/EmptyState";
+import { Field, Input, Select, Textarea } from "@/components/portal/Field";
 import { Modal, useConfirmDialog } from "@/components/portal/Modal";
+import { PageHeader } from "@/components/portal/PageHeader";
 import { PayoutItemsTable } from "@/components/portal/PayoutItems";
+import { type NavItem, PortalShell } from "@/components/portal/PortalShell";
+import { LoadingRegion, Skeleton, SkeletonTable } from "@/components/portal/Skeleton";
+import { TBody, TD, TFoot, TH, THead, TR, Table, TableEmpty } from "@/components/portal/Table";
 import { apiFetch } from "@/lib/auth";
 import {
   JOB_OPTIONS,
@@ -158,19 +189,8 @@ type SettingsForm = { paypal_fee_pct: string; idr_rate: string; company_address:
 
 const MAX_CREATOR_SPLIT = 80;
 
-const PESAN_CLASS: Record<string, string> = {
-  error: "bg-red-50 text-red-600",
-  warning: "bg-amber-50 text-amber-700",
-  success: "bg-green-50 text-green-700",
-};
-
-const STATUS_BADGE: Record<string, string> = {
-  Published: "bg-green-100 text-green-700",
-  "Pending Release": "bg-amber-100 text-amber-700",
-  Submissions: "bg-amber-100 text-amber-700",
-  "In Development": "bg-gray-100 text-gray-600",
-  Review: "bg-gray-100 text-gray-600",
-};
+// Judul bagian di dalam modal Pendapatan & Payout.
+const SECTION_TITLE = "mb-2 font-heading text-base font-extrabold text-ink";
 
 const errMsg = (err: unknown) => (err instanceof Error ? err.message : "Terjadi kesalahan.");
 
@@ -203,14 +223,24 @@ const payoutDetailsText = (method: PayoutMethod, details: Record<string, string>
 
 // Sel Unit, Gross, Net, Bagian Kreator, Squareclouds di tabel laporan.
 function MoneyCells({ totals, strong = false }: { totals: MoneyTotals; strong?: boolean }) {
-  const cell = `px-6 py-3 text-sm text-right whitespace-nowrap ${strong ? "font-black" : "font-bold"}`;
+  const weight = strong ? "font-black" : "font-semibold";
   return (
     <>
-      <td className={`${cell} text-gray-700`}>{totals.units.toLocaleString("id-ID")}</td>
-      <td className={`${cell} text-gray-800`}>{formatUsd(totals.gross_usd)}</td>
-      <td className={`${cell} text-gray-800`}>{formatUsd(totals.net_usd)}</td>
-      <td className={`${cell} text-green-600`}>{formatUsd(totals.creators_share_usd)}</td>
-      <td className={`${cell} text-blue-600`}>{formatUsd(totals.squareclouds_share_usd)}</td>
+      <TD numeric className={`${weight} text-ink-muted`}>
+        {totals.units.toLocaleString("id-ID")}
+      </TD>
+      <TD numeric className={weight}>
+        {formatUsd(totals.gross_usd)}
+      </TD>
+      <TD numeric className={weight}>
+        {formatUsd(totals.net_usd)}
+      </TD>
+      <TD numeric className={`${weight} text-success`}>
+        {formatUsd(totals.creators_share_usd)}
+      </TD>
+      <TD numeric className={`${weight} text-brand-600`}>
+        {formatUsd(totals.squareclouds_share_usd)}
+      </TD>
     </>
   );
 }
@@ -246,7 +276,11 @@ export default function AdminDashboard() {
     data: CreatorEarnings | null;
     error: string;
   } | null>(null);
-  const [payoutForm, setPayoutForm] = useState<PayoutForm>({ period_month: "", note: "", paid_at: "" });
+  const [payoutForm, setPayoutForm] = useState<PayoutForm>({
+    period_month: "",
+    note: "",
+    paid_at: "",
+  });
   const [savingPayout, setSavingPayout] = useState(false);
   const [deletingPayoutId, setDeletingPayoutId] = useState<number | null>(null);
   const [notifyingPayoutId, setNotifyingPayoutId] = useState<number | null>(null);
@@ -469,11 +503,7 @@ export default function AdminDashboard() {
       danger: true,
     });
     if (!confirmed) return;
-    runUserAction(
-      u,
-      () => api(`/users/${u.id}`, { method: "DELETE" }),
-      `Akun ${u.name} dihapus.`
-    );
+    runUserAction(u, () => api(`/users/${u.id}`, { method: "DELETE" }), `Akun ${u.name} dihapus.`);
   };
 
   const handleJobChange = (u: Creator, jobTitle: string) =>
@@ -656,7 +686,8 @@ export default function AdminDashboard() {
   // ==========================================================================
 
   const lastSynced = contentsList.reduce<string | null>(
-    (latest, c) => (c.last_synced_at && (!latest || c.last_synced_at > latest) ? c.last_synced_at : latest),
+    (latest, c) =>
+      c.last_synced_at && (!latest || c.last_synced_at > latest) ? c.last_synced_at : latest,
     null
   );
 
@@ -675,11 +706,12 @@ export default function AdminDashboard() {
   };
 
   const updateSplitRow = (userId: number, patch: Partial<SplitRow>) =>
-    setSplitEditor((ed) =>
-      ed && {
-        ...ed,
-        rows: ed.rows.map((r) => (r.user_id === userId ? { ...r, ...patch } : r)),
-      }
+    setSplitEditor(
+      (ed) =>
+        ed && {
+          ...ed,
+          rows: ed.rows.map((r) => (r.user_id === userId ? { ...r, ...patch } : r)),
+        }
     );
 
   const checkedRows = splitEditor ? splitEditor.rows.filter((r) => r.checked) : [];
@@ -754,631 +786,544 @@ export default function AdminDashboard() {
     earningsPanel?.user.account_status === "Active" &&
     periodOptions.length > 0;
 
-  if (loading)
-    return (
-      <div className="min-h-screen flex items-center justify-center font-bold text-blue-600">
-        Memuat...
-      </div>
-    );
+  const navItems: NavItem<Tab>[] = [
+    { key: "undangan", label: "Undangan & Pendaftar", icon: UserPlus, badge: pendingCount },
+    { key: "kreator", label: "Kreator", icon: Users },
+    { key: "konten", label: "Konten", icon: Package },
+    { key: "laporan", label: "Laporan Penjualan", icon: ChartColumn },
+    { key: "pengaturan", label: "Pengaturan", icon: Settings },
+  ];
 
-  const navClass = (tab: Tab) =>
-    `text-left px-4 py-3 rounded-xl font-medium flex items-center justify-between ${activeTab === tab ? "bg-blue-50 text-blue-700" : "text-gray-600"}`;
+  const selectTab = (tab: Tab) => {
+    switchTab(tab);
+    // Laporan dimuat ulang setiap kali tab-nya dibuka.
+    if (tab === "laporan") {
+      fetchReports().catch((err) => setPesan({ type: "error", text: errMsg(err) }));
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row relative">
-      <div className="w-full md:w-64 bg-white border-r border-gray-200 p-6 flex flex-col z-10">
-        <h1 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-cyan-500 mb-8">
-          Admin Panel
-        </h1>
-        <nav className="flex flex-col gap-2 flex-grow">
-          <button onClick={() => switchTab("undangan")} className={navClass("undangan")}>
-            <span>Undangan & Pendaftar</span>
-            {pendingCount > 0 && (
-              <span className="ml-2 rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white">
-                {pendingCount}
-              </span>
-            )}
-          </button>
-          <button onClick={() => switchTab("kreator")} className={navClass("kreator")}>
-            Kreator
-          </button>
-          <button onClick={() => switchTab("konten")} className={navClass("konten")}>
-            Konten
-          </button>
-          <button
-            onClick={() => {
-              switchTab("laporan");
-              fetchReports().catch((err) => setPesan({ type: "error", text: errMsg(err) }));
-            }}
-            className={navClass("laporan")}
-          >
-            Laporan Penjualan
-          </button>
-          <button onClick={() => switchTab("pengaturan")} className={navClass("pengaturan")}>
-            Pengaturan
-          </button>
-        </nav>
-        <div className="mt-8 pt-6 border-t border-gray-100">
-          <p className="font-bold text-gray-800 mb-4">{adminName}</p>
-          <button
-            onClick={handleLogout}
-            className="w-full bg-red-50 text-red-600 px-4 py-2 rounded-lg text-sm font-bold"
-          >
-            Keluar
-          </button>
-        </div>
-      </div>
-
-      <div className="flex-1 p-6 md:p-10 overflow-y-auto">
-        {pesan.text && (
-          <div
-            className={`mb-6 p-4 rounded-xl text-sm font-bold ${PESAN_CLASS[pesan.type] || PESAN_CLASS.success}`}
-          >
-            {pesan.text}
-          </div>
-        )}
-
-        {/* TAB UNDANGAN & PENDAFTAR */}
-        {activeTab === "undangan" && (
+    <PortalShell
+      caption="Creator Portal · Admin"
+      items={navItems}
+      active={activeTab}
+      onSelect={selectTab}
+      accountName={adminName}
+      accountRole="Admin"
+      onLogout={handleLogout}
+    >
+      {loading ? (
+        <LoadingRegion>
           <div className="max-w-5xl space-y-6">
-            <div>
-              <h2 className="text-2xl font-bold text-gray-800 mb-2">Undangan & Pendaftar</h2>
-              <p className="text-sm text-gray-500 font-medium">
-                Kreator hanya bisa mendaftar lewat link undangan yang berlaku 7 hari.
-              </p>
-            </div>
+            <Skeleton className="h-9 w-72 max-w-full" />
+            <Skeleton className="h-4 w-96 max-w-full" />
+            <SkeletonTable rows={5} />
+          </div>
+        </LoadingRegion>
+      ) : (
+        <div className="space-y-6">
+          {pesan.text && <Alert tone={alertTone(pesan.type)}>{pesan.text}</Alert>}
 
-            <form
-              onSubmit={handleInviteSubmit}
-              className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 flex flex-col sm:flex-row gap-3"
-            >
-              <input
-                type="email"
-                required
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                placeholder="email@kreator.com"
-                className="flex-1 rounded-xl border border-gray-300 px-4 py-2 text-sm focus:border-blue-500 focus:outline-none"
+          {/* TAB UNDANGAN & PENDAFTAR */}
+          {activeTab === "undangan" && (
+            <div className="max-w-5xl space-y-6">
+              <PageHeader
+                title="Undangan & Pendaftar"
+                description="Kreator hanya bisa mendaftar lewat link undangan yang berlaku 7 hari."
               />
-              <button
-                type="submit"
-                disabled={busyInvite !== null}
-                className="bg-blue-600 text-white px-5 py-2 rounded-xl text-sm font-bold hover:bg-blue-700 transition disabled:opacity-50"
-              >
-                {busyInvite === "new" ? "Mengirim..." : "Kirim undangan"}
-              </button>
-            </form>
 
-            <h3 className="text-lg font-bold text-gray-800">Undangan belum dipakai</h3>
-            <div className="bg-white rounded-3xl border border-gray-100 overflow-x-auto shadow-sm">
-              <table className="w-full text-left">
-                <thead className="bg-gray-50 border-b border-gray-100">
-                  <tr>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase">Email</th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase">Dikirim</th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase">
-                      Kedaluwarsa
-                    </th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase text-center">
-                      Aksi
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {invitations.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="text-center py-8 text-gray-400 font-bold">
-                        Tidak ada undangan yang belum dipakai.
-                      </td>
-                    </tr>
-                  ) : (
-                    invitations.map((inv) => (
-                      <tr key={inv.id} className="border-b border-gray-50 hover:bg-gray-50/50">
-                        <td className="px-6 py-4 text-sm font-bold text-gray-900">{inv.email}</td>
-                        <td className="px-6 py-4 text-sm text-gray-700">
-                          {formatDateTime(inv.created_at)}
-                        </td>
-                        <td className="px-6 py-4 text-sm text-gray-700">
-                          <div className="flex flex-wrap items-center gap-2">
-                            {formatDateTime(inv.expires_at)}
-                            {inv.expired && (
-                              <span className="whitespace-nowrap px-2 py-1 rounded text-[10px] font-black uppercase tracking-wider bg-red-100 text-red-600">
-                                Kedaluwarsa
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex justify-center gap-2">
-                            <button
-                              onClick={() => handleResendInvite(inv)}
-                              disabled={busyInvite !== null}
-                              className="whitespace-nowrap text-blue-600 bg-blue-50 px-4 py-1.5 rounded-lg text-sm font-bold disabled:opacity-50"
-                            >
-                              {busyInvite === inv.id ? "Memproses..." : "Kirim ulang"}
-                            </button>
-                            <button
-                              onClick={() => handleCancelInvite(inv)}
-                              disabled={busyInvite !== null}
-                              className="bg-red-50 text-red-600 px-4 py-1.5 rounded-lg text-sm font-bold disabled:opacity-50"
-                            >
-                              Batalkan
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+              <Card>
+                <form
+                  onSubmit={handleInviteSubmit}
+                  className="flex flex-col gap-3 p-5 sm:flex-row md:p-6"
+                >
+                  <Input
+                    type="email"
+                    required
+                    value={inviteEmail}
+                    onChange={(e) => setInviteEmail(e.target.value)}
+                    placeholder="email@kreator.com"
+                    aria-label="Email kreator yang diundang"
+                    className="sm:flex-1"
+                  />
+                  <Button
+                    type="submit"
+                    icon={Send}
+                    loading={busyInvite === "new"}
+                    disabled={busyInvite !== null}
+                  >
+                    {busyInvite === "new" ? "Mengirim..." : "Kirim undangan"}
+                  </Button>
+                </form>
+              </Card>
 
-            <div>
-              <h3 className="text-lg font-bold text-gray-800">Pendaftar menunggu persetujuan</h3>
-              <p className="text-sm text-gray-500 font-medium">
-                Kreator yang sudah mengisi form undangan. Setujui agar bisa login.
-              </p>
-            </div>
-            <div className="bg-white rounded-3xl border border-gray-100 overflow-x-auto shadow-sm">
-              <table className="w-full text-left">
-                <thead className="bg-gray-50 border-b border-gray-100">
-                  <tr>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase">Nama</th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase">
-                      Username
-                    </th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase">Email</th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase">
-                      Job Title
-                    </th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase">
-                      Tanggal Daftar
-                    </th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase text-center">
-                      Aksi
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pendingUsers.length === 0 ? (
+              <Card>
+                <CardHeader title="Undangan belum dipakai" />
+                <Table>
+                  <THead>
                     <tr>
-                      <td colSpan={6} className="text-center py-8 text-gray-400 font-bold">
-                        Tidak ada pendaftar yang menunggu persetujuan.
-                      </td>
+                      <TH>Email</TH>
+                      <TH>Dikirim</TH>
+                      <TH>Kedaluwarsa</TH>
+                      <TH align="center">Aksi</TH>
                     </tr>
-                  ) : (
-                    pendingUsers.map((u) => (
-                      <tr key={u.id} className="border-b border-gray-50 hover:bg-gray-50/50">
-                        <td className="px-6 py-4 font-bold text-gray-900">{u.name}</td>
-                        <td className="px-6 py-4 text-sm text-gray-700">{u.username || "-"}</td>
-                        <td className="px-6 py-4 text-sm text-gray-700">{u.email}</td>
-                        <td className="px-6 py-4 text-sm text-gray-700">{u.job_title || "-"}</td>
-                        <td className="px-6 py-4 text-sm text-gray-700">
-                          {formatDate(u.created_at)}
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex justify-center gap-2">
-                            <button
-                              onClick={() => handleApprove(u)}
-                              disabled={busyId === u.id}
-                              className="bg-green-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold disabled:opacity-50"
-                            >
-                              Setujui
-                            </button>
-                            <button
-                              onClick={() => handleReject(u)}
-                              disabled={busyId === u.id}
-                              className="bg-red-50 text-red-600 px-4 py-1.5 rounded-lg text-sm font-bold disabled:opacity-50"
-                            >
-                              Tolak
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* TAB KREATOR */}
-        {activeTab === "kreator" && (
-          <div className="max-w-6xl space-y-6">
-            <div>
-              <h2 className="text-2xl font-bold text-gray-800 mb-2">Kreator</h2>
-              <p className="text-sm text-gray-500 font-medium">
-                Kreator nonaktif tidak bisa login dan tidak bisa ditautkan ke konten baru.
-              </p>
-            </div>
-            <div className="bg-white rounded-3xl border border-gray-100 overflow-x-auto shadow-sm">
-              <table className="w-full text-left">
-                <thead className="bg-gray-50 border-b border-gray-100">
-                  <tr>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase">Nama</th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase">
-                      Username
-                    </th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase">Email</th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase">
-                      Job Title
-                    </th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase">Status</th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase text-center">
-                      Konten
-                    </th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase text-center">
-                      Aksi
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {creators.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="text-center py-8 text-gray-400 font-bold">
-                        Belum ada kreator yang disetujui.
-                      </td>
-                    </tr>
-                  ) : (
-                    creators.map((u) => {
-                      const isActive = u.account_status === "Active";
-                      return (
-                        <tr key={u.id} className="border-b border-gray-50 hover:bg-gray-50/50">
-                          <td className="px-6 py-4 font-bold text-gray-900">{u.name}</td>
-                          <td className="px-6 py-4 text-sm text-gray-700">{u.username || "-"}</td>
-                          <td className="px-6 py-4 text-sm text-gray-700">{u.email}</td>
-                          <td className="px-6 py-4">
-                            <select
-                              value={u.job_title || ""}
-                              disabled={busyId === u.id}
-                              onChange={(e) => handleJobChange(u, e.target.value)}
-                              className="rounded-lg border border-gray-300 px-2 py-1 text-sm bg-white disabled:opacity-50"
-                            >
-                              {!JOB_OPTIONS.includes(u.job_title || "") && (
-                                <option value={u.job_title || ""} disabled>
-                                  {u.job_title || "-"}
-                                </option>
-                              )}
-                              {JOB_OPTIONS.map((j) => (
-                                <option key={j} value={j}>
-                                  {j}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                          <td className="px-6 py-4">
-                            <button
-                              onClick={() => handleToggleStatus(u)}
-                              disabled={busyId === u.id}
-                              title={isActive ? "Klik untuk menonaktifkan" : "Klik untuk mengaktifkan"}
-                              className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold disabled:opacity-50 ${isActive ? "bg-green-100 text-green-700" : "bg-gray-200 text-gray-600"}`}
-                            >
-                              <span
-                                className={`h-2 w-2 rounded-full ${isActive ? "bg-green-500" : "bg-gray-400"}`}
-                              />
-                              {isActive ? "Aktif" : "Nonaktif"}
-                            </button>
-                          </td>
-                          <td className="px-6 py-4 text-center text-sm font-bold text-gray-700">
-                            {linkedCount[u.id] || 0}
-                          </td>
-                          <td className="px-6 py-4">
+                  </THead>
+                  <TBody>
+                    {invitations.length === 0 ? (
+                      <TableEmpty colSpan={4}>Tidak ada undangan yang belum dipakai.</TableEmpty>
+                    ) : (
+                      invitations.map((inv) => (
+                        <TR key={inv.id}>
+                          <TD className="font-bold">{inv.email}</TD>
+                          <TD className="whitespace-nowrap text-ink-muted">
+                            {formatDateTime(inv.created_at)}
+                          </TD>
+                          <TD>
+                            <div className="flex flex-wrap items-center gap-2 whitespace-nowrap text-ink-muted">
+                              {formatDateTime(inv.expires_at)}
+                              {inv.expired && <Badge tone="danger">Kedaluwarsa</Badge>}
+                            </div>
+                          </TD>
+                          <TD align="center">
                             <div className="flex justify-center gap-2">
-                              <button
-                                onClick={() => openEarnings(u)}
-                                className="whitespace-nowrap text-blue-600 bg-blue-50 px-4 py-1.5 rounded-lg text-sm font-bold"
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                icon={RefreshCw}
+                                loading={busyInvite === inv.id}
+                                onClick={() => handleResendInvite(inv)}
+                                disabled={busyInvite !== null}
                               >
-                                Pendapatan & Payout
-                              </button>
-                              <button
-                                onClick={() => handleDelete(u)}
+                                {busyInvite === inv.id ? "Memproses..." : "Kirim ulang"}
+                              </Button>
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                icon={X}
+                                onClick={() => handleCancelInvite(inv)}
+                                disabled={busyInvite !== null}
+                              >
+                                Batalkan
+                              </Button>
+                            </div>
+                          </TD>
+                        </TR>
+                      ))
+                    )}
+                  </TBody>
+                </Table>
+              </Card>
+
+              <Card>
+                <CardHeader
+                  title="Pendaftar menunggu persetujuan"
+                  description="Kreator yang sudah mengisi form undangan. Setujui agar bisa masuk."
+                />
+                <Table>
+                  <THead>
+                    <tr>
+                      <TH>Nama</TH>
+                      <TH>Username</TH>
+                      <TH>Email</TH>
+                      <TH>Jabatan</TH>
+                      <TH>Tanggal daftar</TH>
+                      <TH align="center">Aksi</TH>
+                    </tr>
+                  </THead>
+                  <TBody>
+                    {pendingUsers.length === 0 ? (
+                      <TableEmpty colSpan={6}>
+                        Tidak ada pendaftar yang menunggu persetujuan.
+                      </TableEmpty>
+                    ) : (
+                      pendingUsers.map((u) => (
+                        <TR key={u.id}>
+                          <TD className="font-bold">{u.name}</TD>
+                          <TD className="text-ink-muted">{u.username || "-"}</TD>
+                          <TD className="text-ink-muted">{u.email}</TD>
+                          <TD className="text-ink-muted">{u.job_title || "-"}</TD>
+                          <TD className="whitespace-nowrap text-ink-muted">
+                            {formatDate(u.created_at)}
+                          </TD>
+                          <TD align="center">
+                            <div className="flex justify-center gap-2">
+                              <Button
+                                size="sm"
+                                icon={Check}
+                                onClick={() => handleApprove(u)}
                                 disabled={busyId === u.id}
-                                className="bg-red-50 text-red-600 px-4 py-1.5 rounded-lg text-sm font-bold disabled:opacity-50"
                               >
-                                Hapus
+                                Setujui
+                              </Button>
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                icon={X}
+                                onClick={() => handleReject(u)}
+                                disabled={busyId === u.id}
+                              >
+                                Tolak
+                              </Button>
+                            </div>
+                          </TD>
+                        </TR>
+                      ))
+                    )}
+                  </TBody>
+                </Table>
+              </Card>
+            </div>
+          )}
+
+          {/* TAB KREATOR */}
+          {activeTab === "kreator" && (
+            <div className="max-w-6xl space-y-6">
+              <PageHeader
+                title="Kreator"
+                description="Kreator nonaktif tidak bisa masuk dan tidak bisa ditautkan ke konten baru."
+              />
+              <Card>
+                <Table>
+                  <THead>
+                    <tr>
+                      <TH>Nama</TH>
+                      <TH>Username</TH>
+                      <TH>Email</TH>
+                      <TH>Jabatan</TH>
+                      <TH>Status</TH>
+                      <TH align="center">Konten</TH>
+                      <TH align="center">Aksi</TH>
+                    </tr>
+                  </THead>
+                  <TBody>
+                    {creators.length === 0 ? (
+                      <TableEmpty colSpan={7}>Belum ada kreator yang disetujui.</TableEmpty>
+                    ) : (
+                      creators.map((u) => {
+                        const isActive = u.account_status === "Active";
+                        return (
+                          <TR key={u.id}>
+                            <TD className="font-bold">{u.name}</TD>
+                            <TD className="text-ink-muted">{u.username || "-"}</TD>
+                            <TD className="text-ink-muted">{u.email}</TD>
+                            <TD>
+                              <Select
+                                uiSize="sm"
+                                wrapperClassName="w-36"
+                                aria-label={`Jabatan ${u.name}`}
+                                value={u.job_title || ""}
+                                disabled={busyId === u.id}
+                                onChange={(e) => handleJobChange(u, e.target.value)}
+                              >
+                                {!JOB_OPTIONS.includes(u.job_title || "") && (
+                                  <option value={u.job_title || ""} disabled>
+                                    {u.job_title || "-"}
+                                  </option>
+                                )}
+                                {JOB_OPTIONS.map((j) => (
+                                  <option key={j} value={j}>
+                                    {j}
+                                  </option>
+                                ))}
+                              </Select>
+                            </TD>
+                            <TD>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleStatus(u)}
+                                disabled={busyId === u.id}
+                                title={
+                                  isActive ? "Klik untuk menonaktifkan" : "Klik untuk mengaktifkan"
+                                }
+                                className="rounded-full transition hover:ring-4 hover:ring-brand-600/10 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <AccountStatusBadge status={u.account_status} />
                               </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* TAB KONTEN (READ-ONLY DARI PATHWAY) */}
-        {activeTab === "konten" && (
-          <div className="max-w-7xl space-y-6">
-            <div>
-              <h2 className="text-2xl font-bold text-gray-800 mb-2">Konten</h2>
-              <p className="text-sm text-gray-500 font-medium">
-                Data konten disinkronkan otomatis dari Pathway setiap hari.
-                {lastSynced && ` Terakhir sinkron: ${formatDateTime(lastSynced)}.`} Gross & Net
-                dihitung sejak rilis; Net = 80% gross dikurangi fee PayPal.
-              </p>
-            </div>
-            <div className="bg-white rounded-3xl border border-gray-100 overflow-x-auto shadow-sm">
-              <table className="w-full text-left">
-                <thead className="bg-gray-50 border-b border-gray-100">
-                  <tr>
-                    <th className="px-4 py-4 text-xs font-bold text-gray-500 uppercase">Nama</th>
-                    <th className="px-4 py-4 text-xs font-bold text-gray-500 uppercase">Status</th>
-                    <th className="px-4 py-4 text-xs font-bold text-gray-500 uppercase">
-                      Pack Type
-                    </th>
-                    <th className="px-4 py-4 text-xs font-bold text-gray-500 uppercase">Tier</th>
-                    <th className="px-4 py-4 text-xs font-bold text-gray-500 uppercase">Harga</th>
-                    <th className="px-4 py-4 text-xs font-bold text-gray-500 uppercase">Rilis</th>
-                    <th className="px-4 py-4 text-xs font-bold text-gray-500 uppercase text-right">
-                      Total Unit
-                    </th>
-                    <th className="px-4 py-4 text-xs font-bold text-gray-500 uppercase text-right">
-                      Gross
-                    </th>
-                    <th className="px-4 py-4 text-xs font-bold text-gray-500 uppercase text-right">
-                      Net
-                    </th>
-                    <th className="px-4 py-4 text-xs font-bold text-gray-500 uppercase">Kreator</th>
-                    <th className="px-4 py-4 text-xs font-bold text-gray-500 uppercase text-center">
-                      Aksi
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {contentsList.length === 0 ? (
-                    <tr>
-                      <td colSpan={11} className="text-center py-8 text-gray-400 font-bold">
-                        Belum ada konten dari Pathway.
-                      </td>
-                    </tr>
-                  ) : (
-                    contentsList.map((c) => (
-                      <tr key={c.id} className="border-b border-gray-50 hover:bg-gray-50/50 align-top">
-                        <td className="px-4 py-4 font-bold text-gray-900 text-sm">{c.name}</td>
-                        <td className="px-4 py-4">
-                          <span
-                            className={`whitespace-nowrap px-2 py-1 rounded text-[10px] font-black uppercase tracking-wider ${STATUS_BADGE[c.status || ""] || "bg-gray-100 text-gray-600"}`}
-                          >
-                            {c.status || "-"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-4 text-sm text-gray-700">{c.pack_type || "-"}</td>
-                        <td className="px-4 py-4 text-sm text-gray-700">{c.tier ?? "-"}</td>
-                        <td className="px-4 py-4 text-sm text-gray-700">
-                          {c.price != null ? `$${c.price.toFixed(2)}` : "-"}
-                        </td>
-                        <td className="px-4 py-4 text-sm text-gray-700 whitespace-nowrap">
-                          {c.release_date || "-"}
-                        </td>
-                        <td className="px-4 py-4 text-sm font-bold text-gray-800 text-right">
-                          {c.units_total.toLocaleString("id-ID")}
-                        </td>
-                        <td className="px-4 py-4 text-sm text-gray-700 text-right whitespace-nowrap">
-                          {formatUsd(c.gross_usd)}
-                        </td>
-                        <td className="px-4 py-4 text-sm font-bold text-gray-800 text-right whitespace-nowrap">
-                          {formatUsd(c.net_usd)}
-                        </td>
-                        <td className="px-4 py-4">
-                          {c.splits.length === 0 ? (
-                            <span className="text-xs text-gray-400 font-bold">Belum ditautkan</span>
-                          ) : (
-                            <div className="flex flex-wrap gap-1">
-                              {c.splits.map((s) => (
-                                <span
-                                  key={s.user_id}
-                                  className="whitespace-nowrap text-xs bg-green-50 px-2 py-1 rounded-lg text-green-700 font-bold"
+                            </TD>
+                            <TD align="center" className="font-bold tabular-nums">
+                              {linkedCount[u.id] || 0}
+                            </TD>
+                            <TD align="center">
+                              <div className="flex justify-center gap-2">
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  icon={Wallet}
+                                  onClick={() => openEarnings(u)}
                                 >
-                                  {s.user_name} ({s.split_percentage}%)
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-4 py-4 text-center">
-                          <button
-                            onClick={() => openSplitEditor(c)}
-                            className="whitespace-nowrap text-blue-600 font-bold text-sm bg-blue-50 px-3 py-1 rounded-lg"
-                          >
-                            Atur split
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                                  Pendapatan & Payout
+                                </Button>
+                                <Button
+                                  variant="danger"
+                                  size="sm"
+                                  icon={Trash2}
+                                  onClick={() => handleDelete(u)}
+                                  disabled={busyId === u.id}
+                                >
+                                  Hapus
+                                </Button>
+                              </div>
+                            </TD>
+                          </TR>
+                        );
+                      })
+                    )}
+                  </TBody>
+                </Table>
+              </Card>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* TAB LAPORAN (PER BULAN, RINCIAN PER KONTEN) */}
-        {activeTab === "laporan" && (
-          <div className="max-w-7xl space-y-6">
-            <div className="flex flex-wrap justify-between items-end gap-4 mb-4">
-              <div>
-                <h2 className="text-2xl font-bold text-gray-800 mb-2">
-                  Rekapitulasi Penjualan Bulanan
-                </h2>
-                <p className="text-sm text-gray-500 font-medium">
-                  Net = 80% gross dari Pathway dikurangi fee PayPal{" "}
-                  {report ? `${report.paypal_fee_pct}%` : "-"}. Bagian kreator = net × split;
-                  sisanya bagian Squareclouds.
-                </p>
-              </div>
-              <select
-                value={filterBulan}
-                onChange={(e) => setFilterBulan(e.target.value)}
-                className="bg-white border border-gray-200 text-gray-800 rounded-lg p-2 px-4 font-bold shadow-sm outline-none cursor-pointer"
-              >
-                <option value="">-- Semua Bulan --</option>
-                {availableMonths.map((m) => (
-                  <option key={m} value={m}>
-                    {formatMonth(m)}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-x-auto">
-              <table className="w-full text-left">
-                <thead className="bg-gray-50 border-b border-gray-100">
-                  <tr>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase">
-                      Bulan / Konten
-                    </th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase text-right">
-                      Unit
-                    </th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase text-right">
-                      Gross
-                    </th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase text-right">
-                      Net
-                    </th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase text-right">
-                      Bagian Kreator
-                    </th>
-                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase text-right">
-                      Squareclouds
-                    </th>
-                  </tr>
-                </thead>
-                {shownMonths.length === 0 ? (
-                  <tbody>
+          {/* TAB KONTEN (READ-ONLY DARI PATHWAY) */}
+          {activeTab === "konten" && (
+            <div className="max-w-7xl space-y-6">
+              <PageHeader
+                title="Konten"
+                description={
+                  <>
+                    Data konten disinkronkan otomatis dari Pathway setiap hari.
+                    {lastSynced && ` Terakhir sinkron: ${formatDateTime(lastSynced)}.`} Gross & Net
+                    dihitung sejak rilis; Net = 80% gross dikurangi fee PayPal.
+                  </>
+                }
+              />
+              <Card>
+                <Table>
+                  <THead>
                     <tr>
-                      <td colSpan={6} className="text-center py-8 text-gray-400 font-bold">
-                        Tidak ada data untuk bulan ini.
-                      </td>
+                      <TH>Nama</TH>
+                      <TH>Status</TH>
+                      <TH>Tipe pack</TH>
+                      <TH align="center">Tier</TH>
+                      <TH numeric>Harga</TH>
+                      <TH>Rilis</TH>
+                      <TH numeric>Total unit</TH>
+                      <TH numeric>Gross</TH>
+                      <TH numeric>Net</TH>
+                      <TH>Kreator</TH>
+                      <TH align="center">Aksi</TH>
                     </tr>
-                  </tbody>
-                ) : (
-                  shownMonths.map((m) => (
-                    <tbody key={m.month} className="border-b border-gray-100">
-                      <tr className="bg-blue-50/40">
-                        <td className="px-6 py-3 font-black text-gray-900">
-                          {formatMonth(m.month)}
-                        </td>
-                        <MoneyCells totals={m} strong />
-                      </tr>
-                      {m.by_content.map((c) => (
-                        <tr key={c.content_id} className="border-t border-gray-50 align-top">
-                          <td className="py-3 pl-10 pr-6">
-                            <p className="text-sm font-bold text-gray-800">{c.name}</p>
-                            {c.creators.length === 0 ? (
-                              <p className="text-xs font-bold text-gray-400">
-                                Tidak ada kreator (100% SC)
-                              </p>
+                  </THead>
+                  <TBody>
+                    {contentsList.length === 0 ? (
+                      <TableEmpty colSpan={11}>Belum ada konten dari Pathway.</TableEmpty>
+                    ) : (
+                      contentsList.map((c) => (
+                        <TR key={c.id} className="align-top">
+                          <TD className="font-bold">{c.name}</TD>
+                          <TD>
+                            <ContentStatusBadge status={c.status} />
+                          </TD>
+                          <TD className="text-ink-muted">{c.pack_type || "-"}</TD>
+                          <TD align="center" className="tabular-nums text-ink-muted">
+                            {c.tier ?? "-"}
+                          </TD>
+                          <TD numeric className="text-ink-muted">
+                            {c.price != null ? `$${c.price.toFixed(2)}` : "-"}
+                          </TD>
+                          <TD className="whitespace-nowrap text-ink-muted">
+                            {c.release_date || "-"}
+                          </TD>
+                          <TD numeric className="font-bold">
+                            {c.units_total.toLocaleString("id-ID")}
+                          </TD>
+                          <TD numeric className="text-ink-muted">
+                            {formatUsd(c.gross_usd)}
+                          </TD>
+                          <TD numeric className="font-bold">
+                            {formatUsd(c.net_usd)}
+                          </TD>
+                          <TD>
+                            {c.splits.length === 0 ? (
+                              <span className="whitespace-nowrap text-xs font-semibold text-ink-muted">
+                                Belum ditautkan
+                              </span>
                             ) : (
-                              <div className="mt-1 flex flex-wrap gap-1">
-                                {c.creators.map((cr) => (
-                                  <span
-                                    key={cr.user_id}
-                                    className="whitespace-nowrap text-xs bg-green-50 px-2 py-0.5 rounded-lg text-green-700 font-bold"
-                                  >
-                                    {cr.name} ({cr.split_pct}%): {formatUsd(cr.share_usd)}
-                                  </span>
+                              <div className="flex flex-wrap gap-1">
+                                {c.splits.map((s) => (
+                                  <Badge key={s.user_id} tone="brand" caps={false}>
+                                    {s.user_name} ({s.split_percentage}%)
+                                  </Badge>
                                 ))}
                               </div>
                             )}
-                          </td>
-                          <MoneyCells totals={c} />
-                        </tr>
-                      ))}
-                    </tbody>
-                  ))
-                )}
-                {shownTotals && (
-                  <tfoot className="bg-gray-50 border-t-2 border-gray-200">
-                    <tr>
-                      <td className="px-6 py-4 text-sm font-black uppercase text-gray-900">
-                        Total {filterBulan ? formatMonth(filterBulan) : "semua bulan"}
-                      </td>
-                      <MoneyCells totals={shownTotals} strong />
-                    </tr>
-                  </tfoot>
-                )}
-              </table>
+                          </TD>
+                          <TD align="center">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              icon={SlidersHorizontal}
+                              onClick={() => openSplitEditor(c)}
+                            >
+                              Atur split
+                            </Button>
+                          </TD>
+                        </TR>
+                      ))
+                    )}
+                  </TBody>
+                </Table>
+              </Card>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* TAB PENGATURAN */}
-        {activeTab === "pengaturan" && (
-          <div className="max-w-2xl space-y-6">
-            <div>
-              <h2 className="text-2xl font-bold text-gray-800 mb-2">Pengaturan</h2>
-              <p className="text-sm text-gray-500 font-medium">
-                Berlaku langsung untuk semua perhitungan pendapatan kreator dan laporan.
-              </p>
+          {/* TAB LAPORAN (PER BULAN, RINCIAN PER KONTEN) */}
+          {activeTab === "laporan" && (
+            <div className="max-w-7xl space-y-6">
+              <PageHeader
+                title="Rekapitulasi Penjualan Bulanan"
+                description={
+                  <>
+                    Net = 80% gross dari Pathway dikurangi fee PayPal{" "}
+                    {report ? `${report.paypal_fee_pct}%` : "-"}. Bagian kreator = net × split;
+                    sisanya bagian Squareclouds.
+                  </>
+                }
+                actions={
+                  <Select
+                    aria-label="Filter bulan"
+                    wrapperClassName="w-full sm:w-60"
+                    value={filterBulan}
+                    onChange={(e) => setFilterBulan(e.target.value)}
+                  >
+                    <option value="">Semua bulan</option>
+                    {availableMonths.map((m) => (
+                      <option key={m} value={m}>
+                        {formatMonth(m)}
+                      </option>
+                    ))}
+                  </Select>
+                }
+              />
+
+              <Card>
+                <Table>
+                  <THead>
+                    <tr>
+                      <TH>Bulan / Konten</TH>
+                      <TH numeric>Unit</TH>
+                      <TH numeric>Gross</TH>
+                      <TH numeric>Net</TH>
+                      <TH numeric>Bagian kreator</TH>
+                      <TH numeric>Squareclouds</TH>
+                    </tr>
+                  </THead>
+                  {shownMonths.length === 0 ? (
+                    <TBody>
+                      <TableEmpty colSpan={6}>Tidak ada data untuk bulan ini.</TableEmpty>
+                    </TBody>
+                  ) : (
+                    shownMonths.map((m) => (
+                      <TBody key={m.month} className="border-b border-border">
+                        <TR hover={false} className="bg-brand-600/5">
+                          <TD className="font-heading font-black">{formatMonth(m.month)}</TD>
+                          <MoneyCells totals={m} strong />
+                        </TR>
+                        {m.by_content.map((c) => (
+                          <TR key={c.content_id} className="align-top">
+                            <TD className="pl-8 md:pl-10">
+                              <p className="font-bold">{c.name}</p>
+                              {c.creators.length === 0 ? (
+                                <p className="text-xs font-semibold text-ink-muted">
+                                  Tidak ada kreator (100% SC)
+                                </p>
+                              ) : (
+                                <div className="mt-1 flex flex-wrap gap-1">
+                                  {c.creators.map((cr) => (
+                                    <Badge key={cr.user_id} tone="brand" caps={false}>
+                                      {cr.name} ({cr.split_pct}%): {formatUsd(cr.share_usd)}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              )}
+                            </TD>
+                            <MoneyCells totals={c} />
+                          </TR>
+                        ))}
+                      </TBody>
+                    ))
+                  )}
+                  {shownTotals && (
+                    <TFoot>
+                      <TR hover={false}>
+                        <TD className="text-xs font-black uppercase tracking-wide">
+                          Total {filterBulan ? formatMonth(filterBulan) : "semua bulan"}
+                        </TD>
+                        <MoneyCells totals={shownTotals} strong />
+                      </TR>
+                    </TFoot>
+                  )}
+                </Table>
+              </Card>
             </div>
-            <form
-              onSubmit={handleSaveSettings}
-              className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 space-y-5"
-            >
-              <label className="block">
-                <span className="text-sm font-bold text-gray-800">Fee PayPal (%)</span>
-                <input
-                  type="number"
-                  required
-                  min="0"
-                  max="100"
-                  step="any"
-                  value={settingsForm.paypal_fee_pct}
-                  onChange={(e) => setSettingsForm((s) => ({ ...s, paypal_fee_pct: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-gray-300 px-4 py-2 text-sm focus:border-blue-500 focus:outline-none"
-                />
-                <span className="mt-1 block text-xs text-gray-500">
-                  Dipotong saat Pathway membayar Squareclouds: net = 80% gross × (1 − fee).
-                </span>
-              </label>
-              <label className="block">
-                <span className="text-sm font-bold text-gray-800">Kurs IDR (Rp per $1)</span>
-                <input
-                  type="number"
-                  required
-                  min="0"
-                  step="any"
-                  value={settingsForm.idr_rate}
-                  onChange={(e) => setSettingsForm((s) => ({ ...s, idr_rate: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-gray-300 px-4 py-2 text-sm focus:border-blue-500 focus:outline-none"
-                />
-                <span className="mt-1 block text-xs text-gray-500">
-                  Untuk payout bank/e-wallet. Kurs ikut disimpan di tiap payout saat dicatat, jadi
-                  payout lama tidak berubah.
-                </span>
-              </label>
-              <label className="block">
-                <span className="text-sm font-bold text-gray-800">Alamat perusahaan (slip payout)</span>
-                <textarea
-                  required
-                  rows={4}
-                  maxLength={300}
-                  value={settingsForm.company_address}
-                  onChange={(e) => setSettingsForm((s) => ({ ...s, company_address: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-gray-300 px-4 py-2 text-sm focus:border-blue-500 focus:outline-none"
-                />
-                <span className="mt-1 block text-xs text-gray-500">
-                  Tampil di blok pengirim slip PDF, di bawah nama dan email Squareclouds Studio.
-                  Maksimal 3 baris; alamat satu baris dipecah per koma. Berlaku untuk slip yang dibuat
-                  sesudah disimpan (payout baru, kirim ulang email, upload ulang ke Drive).
-                </span>
-              </label>
-              <button
-                type="submit"
-                disabled={savingSettings}
-                className="bg-blue-600 text-white px-6 py-2.5 rounded-xl text-sm font-bold hover:bg-blue-700 transition disabled:opacity-50"
-              >
-                {savingSettings ? "Menyimpan..." : "Simpan"}
-              </button>
-            </form>
-          </div>
-        )}
-      </div>
+          )}
+
+          {/* TAB PENGATURAN */}
+          {activeTab === "pengaturan" && (
+            <div className="max-w-2xl space-y-6">
+              <PageHeader
+                title="Pengaturan"
+                description="Berlaku langsung untuk semua perhitungan pendapatan kreator dan laporan."
+              />
+              <Card>
+                <form onSubmit={handleSaveSettings} className="space-y-5 p-5 md:p-6">
+                  <Field
+                    label="Fee PayPal (%)"
+                    hint="Dipotong saat Pathway membayar Squareclouds: net = 80% gross × (1 − fee)."
+                  >
+                    <Input
+                      type="number"
+                      required
+                      min="0"
+                      max="100"
+                      step="any"
+                      value={settingsForm.paypal_fee_pct}
+                      onChange={(e) =>
+                        setSettingsForm((s) => ({ ...s, paypal_fee_pct: e.target.value }))
+                      }
+                    />
+                  </Field>
+                  <Field
+                    label="Kurs IDR (Rp per $1)"
+                    hint="Untuk payout bank/e-wallet. Kurs ikut disimpan di tiap payout saat dicatat, jadi payout lama tidak berubah."
+                  >
+                    <Input
+                      type="number"
+                      required
+                      min="0"
+                      step="any"
+                      value={settingsForm.idr_rate}
+                      onChange={(e) => setSettingsForm((s) => ({ ...s, idr_rate: e.target.value }))}
+                    />
+                  </Field>
+                  <Field
+                    label="Alamat perusahaan (slip payout)"
+                    hint="Tampil di blok pengirim slip PDF, di bawah nama dan email Squareclouds Studio. Maksimal 3 baris; alamat satu baris dipecah per koma. Berlaku untuk slip yang dibuat sesudah disimpan (payout baru, kirim ulang email, upload ulang ke Drive)."
+                  >
+                    <Textarea
+                      required
+                      rows={4}
+                      maxLength={300}
+                      value={settingsForm.company_address}
+                      onChange={(e) =>
+                        setSettingsForm((s) => ({ ...s, company_address: e.target.value }))
+                      }
+                    />
+                  </Field>
+                  <Button
+                    type="submit"
+                    icon={Save}
+                    loading={savingSettings}
+                    disabled={savingSettings}
+                  >
+                    {savingSettings ? "Menyimpan..." : "Simpan"}
+                  </Button>
+                </form>
+              </Card>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* MODAL PENDAPATAN & PAYOUT */}
       {earningsPanel && (
@@ -1390,127 +1335,132 @@ export default function AdminDashboard() {
           width="max-w-5xl"
         >
           {earningsPanel.error ? (
-            <div className="rounded-xl bg-red-50 p-3 text-sm font-bold text-red-600">
-              {earningsPanel.error}
-            </div>
+            <Alert tone="error">{earningsPanel.error}</Alert>
           ) : !earningsData ? (
-            <p className="text-sm font-bold text-blue-600">Memuat...</p>
+            <LoadingRegion>
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <Skeleton className="h-24" />
+                  <Skeleton className="h-24" />
+                  <Skeleton className="h-24" />
+                </div>
+                <Skeleton className="h-28" />
+                <Skeleton className="h-48" />
+              </div>
+            </LoadingRegion>
           ) : (
             <div className="space-y-6">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {(
                   [
-                    ["Total diperoleh", earningsData.total_earned_usd, earningsData.total_earned_idr],
+                    [
+                      "Total diperoleh",
+                      earningsData.total_earned_usd,
+                      earningsData.total_earned_idr,
+                    ],
                     ["Sudah dibayar", earningsData.total_paid_usd, earningsData.total_paid_idr],
                     ["Saldo tertunda", earningsData.outstanding_usd, earningsData.outstanding_idr],
                   ] as const
                 ).map(([label, usd, idr]) => (
-                  <div key={label} className="rounded-2xl bg-gray-50 p-4">
-                    <p className="text-xs font-bold uppercase text-gray-400">{label}</p>
-                    <p className="text-2xl font-black text-gray-900">{formatUsd(usd)}</p>
+                  <div
+                    key={label}
+                    className="rounded-2xl border border-border bg-surface-muted p-4"
+                  >
+                    <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">
+                      {label}
+                    </p>
+                    <p className="mt-1 font-heading text-2xl font-black tabular-nums text-ink">
+                      {formatUsd(usd)}
+                    </p>
                     {idr !== null && (
-                      <p className="text-xs font-bold text-gray-500">≈ {formatIDR(idr)}</p>
+                      <p className="text-xs font-semibold tabular-nums text-ink-muted">
+                        ≈ {formatIDR(idr)}
+                      </p>
                     )}
                   </div>
                 ))}
               </div>
 
               {!earningsData.payout_method && (
-                <div className="rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-700">
-                  Kreator ini belum mengisi metode payout, jadi pembayaran belum bisa dicatat.
-                  Minta kreator mengisinya di dashboard mereka.
-                </div>
+                <Alert tone="warning">
+                  Kreator ini belum mengisi metode payout, jadi pembayaran belum bisa dicatat. Minta
+                  kreator mengisinya di dashboard mereka.
+                </Alert>
               )}
               {earningsPanel.user.account_status !== "Active" && (
-                <div className="rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-700">
+                <Alert tone="warning">
                   Kreator nonaktif: pembayaran hanya bisa dicatat untuk kreator berstatus Active.
-                </div>
+                </Alert>
               )}
 
               {earningsData.payout_method && (
-                <div className="rounded-2xl border border-gray-100 p-4">
-                  <h4 className="text-sm font-bold text-gray-800 mb-2">Data payout</h4>
+                <section className="rounded-2xl border border-border p-4">
+                  <h4 className={SECTION_TITLE}>Data payout</h4>
                   <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
-                    <dt className="text-gray-500">Metode</dt>
-                    <dd className="font-bold text-gray-900">
-                      {PAYOUT_METHOD_LABEL[earningsData.payout_method]}
-                    </dd>
+                    <dt className="text-ink-muted">Metode</dt>
+                    <dd className="font-bold">{PAYOUT_METHOD_LABEL[earningsData.payout_method]}</dd>
                     {PAYOUT_FIELDS[earningsData.payout_method].map((f) => (
                       <Fragment key={f}>
-                        <dt className="text-gray-500">{PAYOUT_FIELD_LABEL[f]}</dt>
-                        <dd className="font-mono font-bold text-gray-900 select-all break-all">
+                        <dt className="text-ink-muted">{PAYOUT_FIELD_LABEL[f]}</dt>
+                        <dd className="select-all break-all font-bold tabular-nums">
                           {earningsData.payout_details?.[f] || "-"}
                         </dd>
                       </Fragment>
                     ))}
                   </dl>
-                </div>
+                </section>
               )}
 
-              <div>
-                <h4 className="text-sm font-bold text-gray-800 mb-2">Per konten (sejak rilis)</h4>
-                <div className="rounded-2xl border border-gray-100 overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-gray-50">
+              <section>
+                <h4 className={SECTION_TITLE}>Per konten (sejak rilis)</h4>
+                <div className="overflow-hidden rounded-2xl border border-border">
+                  <Table dense>
+                    <THead>
                       <tr>
-                        <th className="px-4 py-2 text-xs font-bold text-gray-500 uppercase">Konten</th>
-                        <th className="px-4 py-2 text-xs font-bold text-gray-500 uppercase text-right">
-                          Unit
-                        </th>
-                        <th className="px-4 py-2 text-xs font-bold text-gray-500 uppercase text-right">
-                          Gross
-                        </th>
-                        <th className="px-4 py-2 text-xs font-bold text-gray-500 uppercase text-right">
-                          Net
-                        </th>
-                        <th className="px-4 py-2 text-xs font-bold text-gray-500 uppercase text-right">
-                          Split
-                        </th>
-                        <th className="px-4 py-2 text-xs font-bold text-gray-500 uppercase text-right">
-                          Bagian kreator
-                        </th>
+                        <TH>Konten</TH>
+                        <TH numeric>Unit</TH>
+                        <TH numeric>Gross</TH>
+                        <TH numeric>Net</TH>
+                        <TH numeric>Split</TH>
+                        <TH numeric>Bagian kreator</TH>
                       </tr>
-                    </thead>
-                    <tbody>
+                    </THead>
+                    <TBody>
                       {earningsData.by_content.length === 0 ? (
-                        <tr>
-                          <td colSpan={6} className="px-4 py-4 text-center text-gray-400 font-bold">
-                            Belum tertaut ke konten mana pun.
-                          </td>
-                        </tr>
+                        <TableEmpty colSpan={6}>Belum tertaut ke konten mana pun.</TableEmpty>
                       ) : (
                         earningsData.by_content.map((c) => (
-                          <tr key={c.content_id} className="border-t border-gray-50">
-                            <td className="px-4 py-2 font-bold text-gray-800">{c.name}</td>
-                            <td className="px-4 py-2 text-right">{c.units.toLocaleString("id-ID")}</td>
-                            <td className="px-4 py-2 text-right">{formatUsd(c.gross_usd)}</td>
-                            <td className="px-4 py-2 text-right">{formatUsd(c.net_usd)}</td>
-                            <td className="px-4 py-2 text-right">{c.split_pct}%</td>
-                            <td className="px-4 py-2 text-right font-black text-green-600">
+                          <TR key={c.content_id}>
+                            <TD className="font-bold">{c.name}</TD>
+                            <TD numeric>{c.units.toLocaleString("id-ID")}</TD>
+                            <TD numeric>{formatUsd(c.gross_usd)}</TD>
+                            <TD numeric>{formatUsd(c.net_usd)}</TD>
+                            <TD numeric>{c.split_pct}%</TD>
+                            <TD numeric className="font-black text-success">
                               {formatUsd(c.share_usd)}
-                            </td>
-                          </tr>
+                            </TD>
+                          </TR>
                         ))
                       )}
-                    </tbody>
-                  </table>
+                    </TBody>
+                  </Table>
                 </div>
-              </div>
+              </section>
 
               <form
                 onSubmit={handleRecordPayout}
-                className="rounded-2xl border border-blue-100 bg-blue-50/40 p-4 space-y-3"
+                className="space-y-4 rounded-2xl border border-brand-600/20 bg-brand-600/[0.04] p-4 md:p-5"
               >
-                <h4 className="text-sm font-bold text-gray-800">Catat pembayaran</h4>
+                <h4 className={SECTION_TITLE}>Catat pembayaran</h4>
                 <div>
-                  <label className="block">
-                    <span className="text-xs font-bold text-gray-500 uppercase">Periode</span>
-                    <select
+                  <Field label="Periode">
+                    <Select
                       required
                       disabled={!canRecordPayout}
                       value={payoutForm.period_month}
-                      onChange={(e) => setPayoutForm((f) => ({ ...f, period_month: e.target.value }))}
-                      className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm bg-white disabled:bg-gray-100"
+                      onChange={(e) =>
+                        setPayoutForm((f) => ({ ...f, period_month: e.target.value }))
+                      }
                     >
                       {periodOptions.length === 0 ? (
                         <option value="">Tidak ada bulan yang bisa dibayar</option>
@@ -1521,11 +1471,11 @@ export default function AdminDashboard() {
                           </option>
                         ))
                       )}
-                    </select>
-                  </label>
+                    </Select>
+                  </Field>
                   {selectedPeriod && (
-                    <div className="mt-2 rounded-xl border border-blue-100 bg-white px-3 py-2">
-                      <p className="mb-1 text-xs font-bold text-gray-500">
+                    <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-surface">
+                      <p className="px-4 pt-3 text-xs font-bold text-ink-muted">
                         Akan dicatat: bagian kreator {formatMonth(selectedPeriod.month)} per konten
                       </p>
                       <PayoutItemsTable
@@ -1537,95 +1487,84 @@ export default function AdminDashboard() {
                     </div>
                   )}
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className="block">
-                    <span className="text-xs font-bold text-gray-500 uppercase">Tanggal bayar</span>
-                    <input
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Field label="Tanggal bayar">
+                    <Input
                       type="date"
                       required
                       disabled={!canRecordPayout}
                       value={payoutForm.paid_at}
                       onChange={(e) => setPayoutForm((f) => ({ ...f, paid_at: e.target.value }))}
-                      className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm bg-white disabled:bg-gray-100"
                     />
-                  </label>
-                  <label className="block">
-                    <span className="text-xs font-bold text-gray-500 uppercase">Catatan</span>
-                    <input
+                  </Field>
+                  <Field label="Catatan">
+                    <Input
                       type="text"
                       disabled={!canRecordPayout}
                       value={payoutForm.note}
                       onChange={(e) => setPayoutForm((f) => ({ ...f, note: e.target.value }))}
                       placeholder="Opsional, terlihat oleh kreator"
-                      className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm bg-white disabled:bg-gray-100"
                     />
-                  </label>
+                  </Field>
                 </div>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs leading-relaxed text-ink-muted">
                   Satu payout per bulan; jumlahnya dihitung otomatis dari bagian kreator di bulan
                   itu. Hanya bulan yang sudah lengkap dan belum dibayar yang bisa dipilih (bulan
                   berjalan belum). Payout bank/e-wallet dicatat juga dalam rupiah dengan kurs{" "}
                   {formatIDR(earningsData.idr_rate)}/$.
                 </p>
                 {payoutPesan.text && (
-                  <div
-                    className={`rounded-xl p-3 text-sm font-bold ${PESAN_CLASS[payoutPesan.type] || PESAN_CLASS.success}`}
-                  >
-                    {payoutPesan.text}
-                  </div>
+                  <Alert tone={alertTone(payoutPesan.type)}>{payoutPesan.text}</Alert>
                 )}
-                <button
+                <Button
                   type="submit"
+                  icon={Banknote}
+                  loading={savingPayout}
                   disabled={!canRecordPayout || savingPayout}
-                  className="bg-blue-600 text-white px-5 py-2 rounded-xl text-sm font-bold hover:bg-blue-700 transition disabled:opacity-50"
                 >
                   {savingPayout ? "Menyimpan..." : "Catat pembayaran"}
-                </button>
+                </Button>
               </form>
 
-              <div>
-                <h4 className="text-sm font-bold text-gray-800 mb-2">Riwayat payout</h4>
-                <div className="rounded-2xl border border-gray-100 overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-gray-50">
+              <section>
+                <h4 className={SECTION_TITLE}>Riwayat payout</h4>
+                <div className="overflow-hidden rounded-2xl border border-border">
+                  <Table dense>
+                    <THead>
                       <tr>
-                        <th className="px-4 py-2 text-xs font-bold text-gray-500 uppercase">Periode</th>
-                        <th className="px-4 py-2 text-xs font-bold text-gray-500 uppercase">Tanggal</th>
-                        <th className="px-4 py-2 text-xs font-bold text-gray-500 uppercase text-right">
-                          Jumlah
-                        </th>
-                        <th className="px-4 py-2 text-xs font-bold text-gray-500 uppercase text-right">
-                          Rupiah
-                        </th>
-                        <th className="px-4 py-2 text-xs font-bold text-gray-500 uppercase">Tujuan</th>
-                        <th className="px-4 py-2 text-xs font-bold text-gray-500 uppercase">Catatan</th>
-                        <th className="px-4 py-2 text-xs font-bold text-gray-500 uppercase">Email & Drive</th>
-                        <th className="px-4 py-2" />
+                        <TH>Periode</TH>
+                        <TH>Tanggal</TH>
+                        <TH numeric>Jumlah</TH>
+                        <TH numeric>Rupiah</TH>
+                        <TH>Tujuan</TH>
+                        <TH>Catatan</TH>
+                        <TH>Email & Drive</TH>
+                        <TH>
+                          <span className="sr-only">Aksi</span>
+                        </TH>
                       </tr>
-                    </thead>
-                    <tbody>
+                    </THead>
+                    <TBody>
                       {earningsData.payouts.length === 0 ? (
-                        <tr>
-                          <td colSpan={8} className="px-4 py-4 text-center text-gray-400 font-bold">
-                            Belum ada payout.
-                          </td>
-                        </tr>
+                        <TableEmpty colSpan={8}>Belum ada payout.</TableEmpty>
                       ) : (
                         earningsData.payouts.map((p) => (
-                          <tr key={p.id} className="border-t border-gray-50 align-top">
-                            <td className="px-4 py-2 whitespace-nowrap font-bold text-gray-800">
+                          <TR key={p.id} className="align-top">
+                            <TD className="whitespace-nowrap font-bold">
                               {p.period_month ? formatMonth(p.period_month) : "-"}
-                            </td>
-                            <td className="px-4 py-2 whitespace-nowrap">{formatDate(p.paid_at)}</td>
-                            <td className="px-4 py-2 text-right font-black text-gray-900">
+                            </TD>
+                            <TD className="whitespace-nowrap text-ink-muted">
+                              {formatDate(p.paid_at)}
+                            </TD>
+                            <TD numeric className="font-black">
                               {formatUsd(p.amount_usd)}
-                            </td>
-                            <td className="px-4 py-2 text-right whitespace-nowrap">
+                            </TD>
+                            <TD numeric>
                               {p.amount_idr !== null ? (
                                 <>
                                   {formatIDR(p.amount_idr)}
                                   {p.idr_rate !== null && (
-                                    <span className="block text-xs text-gray-400">
+                                    <span className="block text-xs text-ink-muted">
                                       kurs {formatIDR(p.idr_rate)}/$
                                     </span>
                                   )}
@@ -1633,84 +1572,95 @@ export default function AdminDashboard() {
                               ) : (
                                 "-"
                               )}
-                            </td>
-                            <td className="px-4 py-2">
+                            </TD>
+                            <TD>
                               <span className="font-bold">
                                 {PAYOUT_METHOD_LABEL[p.method] || p.method}
                               </span>
-                              <span className="block text-xs text-gray-500 break-all">
+                              <span className="block break-all text-xs text-ink-muted">
                                 {payoutDetailsText(p.method, p.details)}
                               </span>
-                            </td>
-                            <td className="px-4 py-2 text-gray-600">{p.note || "-"}</td>
-                            <td className="px-4 py-2">
-                              {p.notified_at ? (
-                                <span
-                                  title={`Terkirim ${formatDateTime(p.notified_at)}`}
-                                  className="whitespace-nowrap rounded bg-green-100 px-2 py-1 text-[10px] font-black uppercase tracking-wider text-green-700"
-                                >
-                                  ✓ Email terkirim
-                                </span>
-                              ) : (
-                                <div className="flex flex-col items-start gap-1">
-                                  <span className="whitespace-nowrap rounded bg-red-100 px-2 py-1 text-[10px] font-black uppercase tracking-wider text-red-600">
-                                    ✕ Email gagal
+                            </TD>
+                            <TD className="text-ink-muted">{p.note || "-"}</TD>
+                            <TD>
+                              <div className="flex flex-col items-start gap-1.5">
+                                {p.notified_at ? (
+                                  <span title={`Terkirim ${formatDateTime(p.notified_at)}`}>
+                                    <Badge tone="success" icon={MailCheck}>
+                                      Email terkirim
+                                    </Badge>
                                   </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleResendPayoutEmail(p)}
-                                    disabled={notifyingPayoutId !== null}
-                                    className="whitespace-nowrap text-xs font-bold text-blue-600 hover:underline disabled:opacity-50"
-                                  >
-                                    {notifyingPayoutId === p.id ? "Mengirim..." : "Kirim ulang email"}
-                                  </button>
-                                </div>
-                              )}
-                              <div className="mt-2 flex flex-col items-start gap-1">
+                                ) : (
+                                  <>
+                                    <Badge tone="danger" icon={MailX}>
+                                      Email gagal
+                                    </Badge>
+                                    <Button
+                                      variant="secondary"
+                                      size="sm"
+                                      icon={RefreshCw}
+                                      loading={notifyingPayoutId === p.id}
+                                      onClick={() => handleResendPayoutEmail(p)}
+                                      disabled={notifyingPayoutId !== null}
+                                    >
+                                      {notifyingPayoutId === p.id
+                                        ? "Mengirim..."
+                                        : "Kirim ulang email"}
+                                    </Button>
+                                  </>
+                                )}
                                 {p.drive_file_id ? (
                                   <a
                                     href={`https://drive.google.com/file/d/${encodeURIComponent(p.drive_file_id)}/view`}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     title="Buka slip di Google Drive"
-                                    className="whitespace-nowrap rounded bg-green-100 px-2 py-1 text-[10px] font-black uppercase tracking-wider text-green-700 hover:underline"
+                                    className="rounded-full transition hover:ring-4 hover:ring-success/15"
                                   >
-                                    ✓ Drive: tersimpan
+                                    <Badge tone="success" icon={ExternalLink}>
+                                      Drive: tersimpan
+                                    </Badge>
                                   </a>
                                 ) : (
                                   <>
-                                    <span className="whitespace-nowrap rounded bg-red-100 px-2 py-1 text-[10px] font-black uppercase tracking-wider text-red-600">
-                                      ✕ Drive: gagal
-                                    </span>
-                                    <button
-                                      type="button"
+                                    <Badge tone="danger" icon={TriangleAlert}>
+                                      Drive: gagal
+                                    </Badge>
+                                    <Button
+                                      variant="secondary"
+                                      size="sm"
+                                      icon={Upload}
+                                      loading={uploadingDrivePayoutId === p.id}
                                       onClick={() => handleRetryDriveUpload(p)}
                                       disabled={uploadingDrivePayoutId !== null}
-                                      className="whitespace-nowrap text-xs font-bold text-blue-600 hover:underline disabled:opacity-50"
                                     >
-                                      {uploadingDrivePayoutId === p.id ? "Mengupload..." : "Upload ulang"}
-                                    </button>
+                                      {uploadingDrivePayoutId === p.id
+                                        ? "Mengupload..."
+                                        : "Upload ulang"}
+                                    </Button>
                                   </>
                                 )}
                               </div>
-                            </td>
-                            <td className="px-4 py-2 text-right">
-                              <button
-                                type="button"
+                            </TD>
+                            <TD align="right">
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                icon={Trash2}
+                                loading={deletingPayoutId === p.id}
                                 onClick={() => handleDeletePayout(p)}
                                 disabled={deletingPayoutId !== null}
-                                className="bg-red-50 text-red-600 px-3 py-1 rounded-lg text-xs font-bold disabled:opacity-50"
                               >
                                 {deletingPayoutId === p.id ? "Menghapus..." : "Hapus"}
-                              </button>
-                            </td>
-                          </tr>
+                              </Button>
+                            </TD>
+                          </TR>
                         ))
                       )}
-                    </tbody>
-                  </table>
+                    </TBody>
+                  </Table>
                 </div>
-              </div>
+              </section>
             </div>
           )}
         </Modal>
@@ -1726,91 +1676,98 @@ export default function AdminDashboard() {
           width="max-w-lg"
           footer={
             <div className="flex gap-3">
-              <button
-                type="button"
+              <Button
+                icon={Save}
+                loading={savingSplits}
                 onClick={handleSaveSplits}
                 disabled={savingSplits || overLimit || hasEmptyPct}
-                className="flex-1 bg-blue-600 text-white py-2.5 rounded-xl font-bold hover:bg-blue-700 transition disabled:opacity-50"
+                className="flex-1"
               >
                 {savingSplits ? "Menyimpan..." : "Simpan"}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="secondary"
                 onClick={() => setSplitEditor(null)}
                 disabled={savingSplits}
-                className="px-4 py-2.5 rounded-xl font-bold bg-gray-100 hover:bg-gray-200 transition disabled:opacity-50"
               >
                 Batal
-              </button>
+              </Button>
             </div>
           }
         >
           {droppedSplits.length > 0 && (
-            <div className="mb-4 rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-700">
+            <Alert tone="warning" className="mb-4">
               Split untuk kreator yang tidak aktif akan dihapus saat disimpan:{" "}
               {droppedSplits.map((s) => `${s.user_name} (${s.split_percentage}%)`).join(", ")}.
-            </div>
+            </Alert>
           )}
 
           {splitEditor.rows.length === 0 ? (
-            <p className="text-sm text-gray-400 font-bold">Belum ada kreator aktif.</p>
+            <EmptyState compact icon={Users} title="Belum ada kreator aktif." />
           ) : (
             <div className="space-y-2">
               {splitEditor.rows.map((r) => (
                 <label
                   key={r.user_id}
-                  className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${r.checked ? "border-blue-200 bg-blue-50/50" : "border-gray-100"}`}
+                  className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-3 py-2 transition ${
+                    r.checked
+                      ? "border-brand-600/30 bg-brand-600/5"
+                      : "border-border hover:bg-surface-muted"
+                  }`}
                 >
                   <input
                     type="checkbox"
                     checked={r.checked}
                     onChange={(e) => updateSplitRow(r.user_id, { checked: e.target.checked })}
-                    className="h-4 w-4"
+                    className="h-4 w-4 accent-brand-600"
                   />
-                  <span className="flex-1 text-sm font-bold text-gray-800">{r.name}</span>
-                  <input
+                  <span className="flex-1 text-sm font-bold">{r.name}</span>
+                  <Input
                     type="number"
+                    uiSize="sm"
                     min="0"
                     max={MAX_CREATOR_SPLIT}
                     step="0.1"
                     disabled={!r.checked}
+                    aria-label={`Persentase ${r.name}`}
                     value={r.percentage}
                     onChange={(e) => updateSplitRow(r.user_id, { percentage: e.target.value })}
-                    className="w-20 rounded-lg border border-gray-300 px-2 py-1 text-sm font-bold text-green-600 disabled:bg-gray-50 disabled:text-gray-300"
+                    fullWidth={false}
+                    className="w-20 text-right font-bold tabular-nums"
                   />
-                  <span className="text-sm text-gray-500">%</span>
+                  <span className="text-sm text-ink-muted">%</span>
                 </label>
               ))}
             </div>
           )}
 
-          <div className="mt-6 space-y-1 border-t pt-4 text-sm">
+          <div className="mt-6 space-y-1 border-t border-border pt-4 text-sm">
             <div className="flex justify-between font-bold">
-              <span className="text-gray-600">Total kreator</span>
-              <span className={overLimit ? "text-red-600" : "text-gray-900"}>
+              <span className="text-ink-muted">Total kreator</span>
+              <span className={`tabular-nums ${overLimit ? "text-danger" : "text-ink"}`}>
                 {splitTotal}% / {MAX_CREATOR_SPLIT}%
               </span>
             </div>
             <div className="flex justify-between font-bold">
-              <span className="text-gray-600">Squareclouds</span>
-              <span className="text-blue-600">{roundPct(100 - splitTotal)}%</span>
+              <span className="text-ink-muted">Squareclouds</span>
+              <span className="tabular-nums text-brand-600">{roundPct(100 - splitTotal)}%</span>
             </div>
             {overLimit && (
-              <p className="text-xs font-bold text-red-600">
+              <p className="text-xs font-bold text-danger">
                 Total kreator melebihi {MAX_CREATOR_SPLIT}%. Kurangi persentasenya.
               </p>
             )}
           </div>
 
           {splitError && (
-            <div className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-600">
+            <Alert tone="error" className="mt-4">
               {splitError}
-            </div>
+            </Alert>
           )}
         </Modal>
       )}
 
       {confirmDialog}
-    </div>
+    </PortalShell>
   );
 }
