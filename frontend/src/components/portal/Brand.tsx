@@ -29,7 +29,7 @@ export function Brand({ caption, size = "md" }: BrandProps) {
           className={large ? "h-10 w-auto" : "h-7 w-auto"}
         />
         {caption && (
-          <p className="mt-1 truncate text-[10px] font-bold uppercase tracking-[0.18em] text-ink-muted">
+          <p className="mt-1 truncate text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted">
             {caption}
           </p>
         )}

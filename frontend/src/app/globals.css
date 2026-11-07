@@ -15,6 +15,23 @@ html {
   height: 0;
 }
 
+/* Kecuali area tabel portal yang bisa digeser ke samping: scrollbar tipis
+   tetap terlihat supaya pengguna tahu masih ada kolom di kanan. */
+.table-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.table-scroll::-webkit-scrollbar {
+  display: block;
+  height: 8px;
+}
+
+.table-scroll::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 9999px;
+}
+
 /* =========================
    THEME ROOT (LIGHT / DARK)
 ========================= */
@@ -237,5 +254,20 @@ html {
 
   .animate-pan-cloud {
     animation: pan-cloud 60s linear infinite;
+  }
+
+  /* Awan latar halaman masuk/daftar: skala pelan seperti awan hero. */
+  @keyframes cloud-breathe {
+    0%,
+    100% {
+      transform: scale(1.02);
+    }
+    50% {
+      transform: scale(1.06);
+    }
+  }
+
+  .animate-cloud-breathe {
+    animation: cloud-breathe 18s ease-in-out infinite;
   }
 }

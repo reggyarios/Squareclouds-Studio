@@ -804,7 +804,7 @@ export default function AdminDashboard() {
 
   return (
     <PortalShell
-      caption="Creator Portal · Admin"
+      caption="Portal Admin"
       items={navItems}
       active={activeTab}
       onSelect={selectTab}

@@ -15,8 +15,8 @@ export function Card({
   const base = glass
     ? "glass-panel rounded-3xl"
     : brand
-      ? "rounded-2xl bg-linear-to-br from-brand-600 to-brand-500 text-white shadow-brand"
-      : "rounded-2xl border border-border bg-surface shadow-soft";
+      ? "overflow-hidden rounded-2xl bg-linear-to-br from-brand-600 to-brand-500 text-white shadow-brand"
+      : "overflow-hidden rounded-2xl border border-border bg-surface shadow-soft";
   return (
     <div className={`${base} ${className}`} {...rest}>
       {children}

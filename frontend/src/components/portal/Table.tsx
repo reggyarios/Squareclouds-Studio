@@ -18,7 +18,7 @@ type TableProps = { dense?: boolean; className?: string; children: ReactNode };
 export function Table({ dense = false, className = "", children }: TableProps) {
   return (
     <DenseContext value={dense}>
-      <div className={`overflow-x-auto ${className}`}>
+      <div className={`table-scroll overflow-x-auto ${className}`}>
         <table className="w-full text-left text-sm text-ink">{children}</table>
       </div>
     </DenseContext>
@@ -43,7 +43,11 @@ type CellProps = Omit<TdHTMLAttributes<HTMLTableCellElement>, "align"> & {
   numeric?: boolean;
 };
 
-const cellPadding = (dense: boolean) => (dense ? "px-4 py-2.5" : "px-4 py-3.5 md:px-6");
+// Sel pertama/terakhir sejajar dengan padding CardHeader (px-5 md:px-6).
+const cellPadding = (dense: boolean) =>
+  dense
+    ? "px-3 py-2.5 first:pl-4 last:pr-4"
+    : "px-3 py-3.5 first:pl-5 last:pr-5 md:px-4 md:first:pl-6 md:last:pr-6";
 
 export function TH({
   align = "left",

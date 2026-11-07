@@ -92,11 +92,15 @@ export function PortalShell<K extends string>({
       <aside
         id="portal-sidebar"
         aria-label="Navigasi portal"
-        className={`fixed inset-y-0 left-0 z-40 flex w-[min(85vw,18rem)] flex-col border-r border-border bg-surface transition-[translate,visibility] duration-300 md:visible md:sticky md:top-0 md:z-auto md:h-screen md:w-72 md:shrink-0 md:on-canvas md:shadow-none md:transition-none ${
-          drawerOpen ? "visible on-canvas shadow-2xl" : "invisible off-canvas"
+        className={`fixed inset-y-0 left-0 z-40 flex w-[min(85vw,18rem)] flex-col border-r border-border bg-surface duration-300 md:visible md:sticky md:top-0 md:z-auto md:h-screen md:w-68 md:shrink-0 md:on-canvas md:shadow-none md:transition-none ${
+          drawerOpen
+            ? // Langsung terlihat saat dibuka (supaya fokus bisa pindah ke dalam drawer);
+              // saat ditutup, visibility ikut transisi agar slide keluar tetap terlihat.
+              "visible on-canvas shadow-2xl transition-[translate]"
+            : "invisible off-canvas transition-[translate,visibility]"
         }`}
       >
-        <div className="flex items-center justify-between gap-3 px-6 pb-6 pt-7">
+        <div className="flex items-center justify-between gap-3 px-5 pb-6 pt-7">
           <Brand caption={caption} />
           <button
             ref={closeButtonRef}
@@ -109,7 +113,7 @@ export function PortalShell<K extends string>({
           </button>
         </div>
 
-        <nav aria-label="Menu" className="flex flex-1 flex-col gap-1.5 overflow-y-auto px-4">
+        <nav aria-label="Menu" className="flex flex-1 flex-col gap-1.5 overflow-y-auto px-3">
           {items.map((item) => {
             const isActive = item.key === active;
             const Icon = item.icon;
@@ -119,14 +123,14 @@ export function PortalShell<K extends string>({
                 type="button"
                 aria-current={isActive ? "page" : undefined}
                 onClick={() => select(item.key)}
-                className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-left text-sm font-semibold transition-all duration-200 ${
+                className={`flex items-center gap-2.5 rounded-full px-3.5 py-2.5 text-left text-sm font-semibold transition-all duration-200 ${
                   isActive
                     ? "bg-brand-600 text-white shadow-brand"
                     : "text-ink-muted hover:nudge hover:bg-brand-600/5 hover:text-brand-700"
                 }`}
               >
                 <Icon size={18} aria-hidden="true" className="shrink-0" />
-                <span className="flex-1">{item.label}</span>
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 {!!item.badge && (
                   <span
                     className={`rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
@@ -168,7 +172,7 @@ export function PortalShell<K extends string>({
             <Menu size={18} aria-hidden="true" />
           </button>
         </header>
-        <main className="flex-1 px-4 py-6 sm:px-6 md:px-10 md:py-10">{children}</main>
+        <main className="flex-1 px-4 py-6 sm:px-6 md:px-8 md:py-10 xl:px-10">{children}</main>
       </div>
     </div>
   );
