@@ -19,8 +19,38 @@ html {
    THEME ROOT (LIGHT / DARK)
 ========================= */
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  /* Token identitas Squareclouds Studio (nilai dari landing page). Portal WAJIB
+     memakai token ini lewat utilitas Tailwind di @theme (bg-brand-600, text-ink,
+     border-border, ...); tidak ada hex/warna Tailwind generik di folder portal. */
+  --brand-500: #2563eb;
+  --brand-600: #1a65d6;
+  --brand-700: #144b99;
+  --surface: #ffffff;
+  --surface-muted: #f8fafc;
+  --border: #e2e8f0;
+  --ink: #0f172a;
+  --ink-muted: #64748b;
+  /* Status: cukup gelap untuk teks kecil di atas latar tint /10 (kontras >= 4.5:1). */
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #dc2626;
+
+  /* Seri grafik, urutan tetap (seri ke-n selalu warna ke-n). Divalidasi untuk
+     buta warna (CVD) di atas --surface; legenda + tabel menjadi label pendamping. */
+  --chart-1: var(--brand-600);
+  --chart-2: #eb6834;
+  --chart-3: #1baf7a;
+  --chart-4: #eda100;
+  --chart-5: #e87ba4;
+  --chart-6: #008300;
+
+  --elevation-soft:
+    0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent),
+    0 6px 20px -10px color-mix(in srgb, var(--ink) 10%, transparent);
+  --elevation-brand: 0 4px 14px 0 color-mix(in srgb, var(--brand-500) 39%, transparent);
+
+  --background: var(--surface-muted);
+  --foreground: var(--ink);
   --section-padding-y: 80px;
 }
 
@@ -33,7 +63,21 @@ html {
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --shadow-soft: var(--elevation-soft);
+  --shadow-brand: var(--elevation-brand);
   --font-sans: var(--font-inter); /* Diarahkan ke Inter */
+  --font-heading: var(--font-montserrat), var(--font-inter), sans-serif; /* Heading */
   --font-mono: var(--font-pixel); /* Diarahkan ke Silkscreen */
 }
 
@@ -70,15 +114,16 @@ html {
 
   .btn-primary {
     border-radius: 9999px;
-    background-color: #2563eb;
+    background-color: var(--brand-500);
     color: white;
     border: none;
-    box-shadow: 0 4px 14px 0 rgba(37, 99, 235, 0.39);
+    box-shadow: var(--elevation-brand);
     transition: all 0.2s ease;
   }
 
-  .btn-primary:hover {
-    transform: scale(1.05);
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--brand-600);
+    transform: translateY(-2px);
   }
 
   .card-textured {
