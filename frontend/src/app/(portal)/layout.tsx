@@ -1,31 +1,38 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, Montserrat } from "next/font/google";
 import "../globals.css";
 import { CustomScrollbar } from "@/components/CustomScrollbar";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Font sama dengan landing (variabel CSS yang sama): Inter untuk teks,
+// Montserrat untuk heading (utilitas font-heading).
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const montserrat = Montserrat({
+  variable: "--font-montserrat",
   subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Squareclouds - Creator Payout Portal",
-  description: "Squareclouds Payout Portal",
+  title: "Creator Portal — Squareclouds Studio",
+  description: "Portal kreator Squareclouds Studio: pendapatan, payout, dan penjualan konten.",
+  icons: {
+    icon: "/favicon.ico",
+  },
 };
 
-export default function RootLayout({
+export default function PortalLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">
+    <html lang="id" className={`${inter.variable} ${montserrat.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col bg-surface-muted font-sans text-ink">
         <CustomScrollbar />
         {children}
       </body>
