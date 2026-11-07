@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { LogIn } from "lucide-react";
+import { Alert } from "@/components/portal/Alert";
+import { AuthLayout } from "@/components/portal/AuthLayout";
+import { Button } from "@/components/portal/Button";
+import { Field, Input } from "@/components/portal/Field";
 import { apiUrl } from "@/lib/api";
 
 export default function LoginPage() {
@@ -54,62 +59,48 @@ export default function LoginPage() {
       } else {
         router.push("/creator");
       }
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Gagal login. Periksa email/username dan password."
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
-      <div className="w-full max-w-md space-y-8 rounded-2xl bg-white p-10 shadow-xl">
-        <div className="text-center">
-          <h2 className="text-3xl font-extrabold text-gray-900 tracking-tight">Squareclouds</h2>
-        </div>
+    <AuthLayout title="Masuk">
+      <form className="space-y-5" onSubmit={handleLogin}>
+        <Field label="Email atau username">
+          <Input
+            uiSize="lg"
+            type="text"
+            required
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="email@studio.com atau username"
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+          />
+        </Field>
+        <Field label="Password">
+          <Input
+            uiSize="lg"
+            type="password"
+            required
+            placeholder="••••••••"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </Field>
 
-        <form className="mt-8 space-y-6" onSubmit={handleLogin}>
-          <div className="space-y-4 rounded-md shadow-sm">
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Email atau username</label>
-              <input
-                type="text"
-                required
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
-                placeholder="email@studio.com atau username"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Password</label>
-              <input
-                type="password"
-                required
-                className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-          </div>
+        {error && <Alert tone="error">{error}</Alert>}
 
-          {error && <div className="text-sm text-red-500 text-center font-medium">{error}</div>}
-
-          <div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="group relative flex w-full justify-center rounded-lg border border-transparent bg-gradient-to-r from-cyan-500 to-blue-600 py-2.5 px-4 text-sm font-medium text-white hover:from-cyan-600 hover:to-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50"
-            >
-              {loading ? "Memproses..." : "Masuk"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <Button type="submit" size="lg" block icon={LogIn} loading={loading} disabled={loading}>
+          {loading ? "Memproses..." : "Masuk"}
+        </Button>
+      </form>
+    </AuthLayout>
   );
 }
