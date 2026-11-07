@@ -130,7 +130,7 @@ export function PortalShell<K extends string>({
                 {!!item.badge && (
                   <span
                     className={`rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
-                      isActive ? "bg-white/20 text-white" : "bg-warning text-white"
+                      isActive ? "bg-surface/20 text-white" : "bg-warning text-white"
                     }`}
                   >
                     {item.badge}

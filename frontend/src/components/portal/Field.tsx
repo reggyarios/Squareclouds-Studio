@@ -10,8 +10,10 @@ import type {
 
 export type ControlSize = "sm" | "md" | "lg";
 
+// Tanpa lebar: Input/Select/Textarea menambah w-full kecuali fullWidth={false}
+// (kelas lebar dari className tidak bisa diandalkan menimpa w-full).
 const CONTROL =
-  "w-full border border-border bg-surface text-ink placeholder:text-ink-muted/70 transition " +
+  "border border-border bg-surface text-ink placeholder:text-ink-muted/70 transition " +
   "focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15 " +
   "disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-ink-muted";
 
@@ -21,20 +23,33 @@ const SIZE: Record<ControlSize, string> = {
   lg: "h-12 rounded-full px-5 text-base",
 };
 
-type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & { uiSize?: ControlSize };
+type WidthProps = {
+  // false = lebar diatur lewat className (mis. "w-20").
+  fullWidth?: boolean;
+};
 
-export function Input({ uiSize = "md", className = "", ...rest }: InputProps) {
+type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> &
+  WidthProps & { uiSize?: ControlSize };
+
+export function Input({ uiSize = "md", fullWidth = true, className = "", ...rest }: InputProps) {
   return (
     <input
-      className={`${CONTROL} ${SIZE[uiSize]} read-only:bg-surface-muted read-only:text-ink-muted ${className}`}
+      className={`${CONTROL} ${SIZE[uiSize]} ${fullWidth ? "w-full" : ""} read-only:bg-surface-muted read-only:text-ink-muted ${className}`}
       {...rest}
     />
   );
 }
 
-export function Textarea({ className = "", ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Textarea({
+  fullWidth = true,
+  className = "",
+  ...rest
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & WidthProps) {
   return (
-    <textarea className={`${CONTROL} rounded-xl px-3.5 py-2.5 text-sm ${className}`} {...rest} />
+    <textarea
+      className={`${CONTROL} ${fullWidth ? "w-full" : ""} rounded-xl px-3.5 py-2.5 text-sm ${className}`}
+      {...rest}
+    />
   );
 }
 
@@ -56,7 +71,7 @@ export function Select({
   return (
     <div className={`relative ${wrapperClassName}`}>
       <select
-        className={`${CONTROL} ${SIZE[uiSize]} ${padRight} cursor-pointer appearance-none font-medium ${className}`}
+        className={`${CONTROL} ${SIZE[uiSize]} ${padRight} w-full cursor-pointer appearance-none font-medium ${className}`}
         {...rest}
       >
         {children}
