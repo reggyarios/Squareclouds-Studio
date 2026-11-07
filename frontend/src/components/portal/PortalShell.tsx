@@ -92,8 +92,8 @@ export function PortalShell<K extends string>({
       <aside
         id="portal-sidebar"
         aria-label="Navigasi portal"
-        className={`fixed inset-y-0 left-0 z-40 flex w-[min(85vw,18rem)] flex-col border-r border-border bg-surface transition-[translate,visibility] duration-300 md:visible md:sticky md:top-0 md:z-auto md:h-screen md:w-72 md:shrink-0 md:translate-x-0 md:shadow-none md:transition-none ${
-          drawerOpen ? "visible translate-x-0 shadow-2xl" : "invisible -translate-x-full"
+        className={`fixed inset-y-0 left-0 z-40 flex w-[min(85vw,18rem)] flex-col border-r border-border bg-surface transition-[translate,visibility] duration-300 md:visible md:sticky md:top-0 md:z-auto md:h-screen md:w-72 md:shrink-0 md:on-canvas md:shadow-none md:transition-none ${
+          drawerOpen ? "visible on-canvas shadow-2xl" : "invisible off-canvas"
         }`}
       >
         <div className="flex items-center justify-between gap-3 px-6 pb-6 pt-7">
@@ -122,7 +122,7 @@ export function PortalShell<K extends string>({
                 className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-left text-sm font-semibold transition-all duration-200 ${
                   isActive
                     ? "bg-brand-600 text-white shadow-brand"
-                    : "text-ink-muted hover:translate-x-1 hover:bg-brand-600/5 hover:text-brand-700"
+                    : "text-ink-muted hover:nudge hover:bg-brand-600/5 hover:text-brand-700"
                 }`}
               >
                 <Icon size={18} aria-hidden="true" className="shrink-0" />

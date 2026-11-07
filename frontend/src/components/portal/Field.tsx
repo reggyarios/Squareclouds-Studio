@@ -79,7 +79,7 @@ export function Select({
       <ChevronDown
         size={16}
         aria-hidden="true"
-        className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-ink-muted ${iconRight}`}
+        className={`pointer-events-none absolute inset-y-0 my-auto text-ink-muted ${iconRight}`}
       />
     </div>
   );

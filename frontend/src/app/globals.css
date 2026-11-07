@@ -138,6 +138,26 @@ html {
   }
 }
 
+/* Efek gerak bernama untuk portal (bisa diberi varian: hover:lift, md:on-canvas). */
+@utility lift {
+  /* Naik sedikit saat hover, seperti tombol landing. */
+  translate: 0 -2px;
+}
+
+@utility nudge {
+  /* Geser kanan sedikit saat hover (menu sidebar). */
+  translate: 4px 0;
+}
+
+@utility off-canvas {
+  /* Drawer tersembunyi di kiri layar. */
+  translate: -100% 0;
+}
+
+@utility on-canvas {
+  translate: 0 0;
+}
+
 /* =========================
    UTILITIES
 ========================= */

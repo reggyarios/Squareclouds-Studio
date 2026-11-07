@@ -1,13 +1,22 @@
 // Kartu portal: putih dengan border --border, radius 2xl, bayangan sangat
-// lembut. glass = .glass-panel landing (untuk di atas latar biru/gambar).
+// lembut. glass = .glass-panel landing (untuk di atas latar biru/gambar),
+// brand = gradien biru dengan teks putih (angka yang disorot).
 import type { HTMLAttributes, ReactNode } from "react";
 
-type CardProps = HTMLAttributes<HTMLDivElement> & { glass?: boolean };
+type CardProps = HTMLAttributes<HTMLDivElement> & { glass?: boolean; brand?: boolean };
 
-export function Card({ glass = false, className = "", children, ...rest }: CardProps) {
+export function Card({
+  glass = false,
+  brand = false,
+  className = "",
+  children,
+  ...rest
+}: CardProps) {
   const base = glass
     ? "glass-panel rounded-3xl"
-    : "rounded-2xl border border-border bg-surface shadow-soft";
+    : brand
+      ? "rounded-2xl bg-linear-to-br from-brand-600 to-brand-500 text-white shadow-brand"
+      : "rounded-2xl border border-border bg-surface shadow-soft";
   return (
     <div className={`${base} ${className}`} {...rest}>
       {children}

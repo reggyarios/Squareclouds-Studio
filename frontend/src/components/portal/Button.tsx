@@ -16,9 +16,9 @@ const VARIANT: Record<ButtonVariant, string> = {
   // Warna, bayangan, dan efek hover (naik sedikit) dari .btn-primary di globals.css.
   primary: "btn-primary",
   secondary:
-    "border border-brand-600 bg-surface text-brand-600 not-disabled:hover:-translate-y-0.5 not-disabled:hover:bg-brand-600/5",
+    "border border-brand-600 bg-surface text-brand-600 not-disabled:hover:lift not-disabled:hover:bg-brand-600/5",
   danger:
-    "border border-danger/50 bg-surface text-danger not-disabled:hover:-translate-y-0.5 not-disabled:hover:border-danger not-disabled:hover:bg-danger/5",
+    "border border-danger/50 bg-surface text-danger not-disabled:hover:lift not-disabled:hover:border-danger not-disabled:hover:bg-danger/5",
   ghost: "text-ink-muted not-disabled:hover:bg-ink/5 not-disabled:hover:text-ink",
 };
 
