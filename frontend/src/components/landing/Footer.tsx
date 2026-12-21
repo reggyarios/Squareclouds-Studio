@@ -131,10 +131,10 @@ export function Footer() {
           
           {/* Teks link dikecilkan (text-xs) dan disesuaikan warnanya (text-white/70) agar cocok dengan background biru */}
           <div className="flex gap-6 text-xs text-white font-medium">
-            <Link href="#" className="hover:text-white/70 transition-colors font-medium">
+            <Link href="/privacy" className="hover:text-white/70 transition-colors font-medium">
               Privacy Policy
             </Link>
-            <Link href="#" className="hover:text-white/70 transition-colors font-medium">
+            <Link href="/terms" className="hover:text-white/70 transition-colors font-medium">
               Terms of Service
             </Link>
           </div>

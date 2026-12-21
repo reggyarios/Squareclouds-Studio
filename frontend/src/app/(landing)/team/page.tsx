@@ -15,6 +15,13 @@ const formatUrl = (url: string) => {
   return `https://${url}`;
 };
 
+// CMS uploads are relative to the API; local static images (like the Cloudian mascot) are served by this site.
+function teamImageUrl(member: { image_url?: string; local?: boolean }) {
+  if (!member.image_url) return "";
+  if (member.local || member.image_url.startsWith("http")) return member.image_url;
+  return `https://api.squarecloudsmc.com${member.image_url}`;
+}
+
 export default function TeamPage() {
   const [team, setTeam] = useState<any[]>([]);
   const [selectedMember, setSelectedMember] = useState<any | null>(null);
@@ -30,7 +37,9 @@ export default function TeamPage() {
       name: "27+ Other Cloudians",
       role: "Builders",
       bio: "More builders bringing ideas, detail, and imagination to the Squareclouds community.",
-      image_url: "https://mc-heads.net/body/Steve/100.png",
+      // Squareclouds' own Cloudian mascot, served from /public (not a CMS upload).
+      image_url: "/cloudians.webp",
+      local: true,
     },
   ];
 
@@ -213,9 +222,7 @@ export default function TeamPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-16">
               {teamCards.map((member, idx) => {
-                const imgUrl = member.image_url?.startsWith("http")
-                  ? member.image_url
-                  : `https://api.squarecloudsmc.com${member.image_url}`;
+                const imgUrl = teamImageUrl(member);
 
                 return (
                   <motion.div
@@ -326,9 +333,7 @@ export default function TeamPage() {
               >
                 <div className="relative aspect-[4/5] max-h-[55svh] shrink-0 overflow-hidden bg-slate-100">
                   <img
-                    src={selectedMember.image_url?.startsWith("http")
-                      ? selectedMember.image_url
-                      : `https://api.squarecloudsmc.com${selectedMember.image_url}`}
+                    src={teamImageUrl(selectedMember)}
                     alt={selectedMember.name}
                     className="h-full w-full object-cover"
                   />

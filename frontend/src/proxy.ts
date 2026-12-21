@@ -5,10 +5,12 @@ export function proxy(req: NextRequest) {
   const url = req.nextUrl.clone();
   const hostname = (req.headers.get("host") || "").split(":")[0].toLowerCase();
 
+  // Behind nginx the request URL carries the internal port (3000), so redirects
+  // are built against the public origin: https, no port.
   const redirectTo = (host: string, pathname: string) => {
-    url.hostname = host;
-    url.pathname = pathname;
-    return NextResponse.redirect(url);
+    const target = new URL(pathname, `https://${host}`);
+    target.search = url.search;
+    return NextResponse.redirect(target);
   };
 
   if (hostname === "creator.squarecloudsmc.com") {
